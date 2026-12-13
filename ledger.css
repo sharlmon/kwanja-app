@@ -809,7 +809,7 @@ html:has(dialog:is(.float, .drawer, .plus-menu)[open]) { overflow: hidden; }
 .slip-preview .check input { width: 22px; height: 22px; accent-color: var(--black); }
 dialog.float .slip-preview .form-foot { margin-top: 0; }
 dialog.float .form-foot .link { justify-self: center; min-height: 40px; }
-dialog.float .slip-preview .form-foot { grid-template-columns: 1fr 1fr; }
+dialog.float .slip-preview .form-foot { grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr)); }
 dialog.float .slip-preview .form-foot > :first-child { grid-column: 1 / -1; }
 @media (max-height: 700px) { dialog.float .slip-preview .form-foot { position: static; } }
 
@@ -837,3 +837,34 @@ dialog.drawer .dialog-heading { top: 0; margin: 0 -16px 6px; padding: calc(10px 
 @media (prefers-reduced-motion: reduce) { .slip-history ul, .slip-ref em, dialog.drawer { animation: none !important; transition: none !important; } }
 dialog.float .amount-field input { font-size: min(2.4rem, 10vw); }
 dialog.float .choice span { overflow-wrap: normal; }
+
+/* The spinner a signed-in shop sees while its books load. */
+.splash { display: none; }
+html.booting .splash { display: grid; position: fixed; inset: 0; z-index: 100; place-content: center; justify-items: center; gap: 22px; background: #fff; }
+html.booting body > :not(.splash):not(svg) { visibility: hidden; }
+.spinner { width: 38px; height: 38px; border-radius: 50%; border: 4px solid #ffe1d3; border-top-color: #ff6a26; animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 2.4s; } }
+
+/* The receipt printing out of its slot. */
+.printer { position: relative; z-index: 1; height: 24px; border-radius: 14px; background: linear-gradient(#22305c, #111a33); }
+.printer::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: 5px; height: 5px; border-radius: 5px; background: #05080f; }
+.printer i { position: absolute; top: 7px; right: 16px; width: 6px; height: 6px; border-radius: 50%; background: #3fe0a0; }
+.printing .printer i { animation: blink .28s steps(2) infinite; }
+@keyframes blink { 50% { opacity: .2; } }
+.feed { overflow: hidden; margin: -8px 10px 0; }
+.feed .slip-canvas { border-radius: 0; box-shadow: 0 0 0 1px #dfe2ec; }
+.waiting .slip-canvas { visibility: hidden; }
+.printing .slip-canvas { animation: feed 2s steps(32, end) both; }
+@keyframes feed { from { transform: translateY(-101%); } }
+
+.sale-done { display: grid; gap: 10px; text-align: center; padding-bottom: 6px; }
+.sale-done strong { font-size: min(2.2rem, 10vw); letter-spacing: -.03em; }
+.sale-done p { margin: 0 0 8px; color: var(--muted); }
+.sale-tick { justify-self: center; display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: #0f9d68; color: #fff; animation: tick-in .35s cubic-bezier(.3, 1.4, .5, 1); }
+.sale-tick .icon { width: 30px; height: 30px; stroke-width: 3; }
+@keyframes tick-in { from { transform: scale(.4); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .sale-tick { animation: none; } }
+.logo-preview { display: flex; align-items: center; gap: 14px; }
+.logo-preview:empty { display: none; }
+.logo-preview img { width: 60px; height: 60px; object-fit: contain; border-radius: 14px; background: #eef0f6; }

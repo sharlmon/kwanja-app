@@ -423,3 +423,21 @@ html { scroll-padding-block: calc(80px + env(safe-area-inset-top)) calc(96px + e
 .about-panel::before, .about-panel::after { content: ""; position: absolute; }
 .about-panel::before { z-index: -2; inset: -6px; background: url("brands/about-shop.jpg") center / cover; filter: blur(1px); }
 .about-panel::after { z-index: -1; inset: 0; background: rgb(17 26 51 / 72%); }
+
+/* The exceptions to "no extra motion" above: cards and the menu arriving, the receipt printing and loading. */
+@media (prefers-reduced-motion: no-preference) {
+  html dialog.float[open] { animation: float-in .24s var(--ease) !important; }
+  html dialog.drawer[open] { animation: drawer-in .28s var(--ease) !important; }
+  html dialog.float, html dialog.plus-menu { transition: opacity .16s, scale .16s, overlay .16s allow-discrete, display .16s allow-discrete !important; }
+  html dialog.drawer { transition: translate .2s var(--ease), overlay .2s allow-discrete, display .2s allow-discrete !important; }
+  html dialog.plus-menu .quick-add button { animation: quick-up .2s var(--ease) backwards !important; }
+  html .quick-close .icon { animation: quick-turn .2s var(--ease) !important; }
+  html dialog.float [data-show]:not([hidden]), html .slip-ref.copied em, html .slip-history ul { animation: ddIn .2s var(--ease) !important; }
+  html .toast.done::before { animation: quick-turn .3s var(--spring) !important; }
+  html .sale-tick { animation: tick-in .35s cubic-bezier(.3, 1.4, .5, 1) !important; }
+  html .printing .slip-canvas { animation: feed 2s steps(32, end) both !important; }
+  html .printing .printer i { animation: blink .28s steps(2) infinite !important; }
+  html .spinner { animation: spin .8s linear infinite !important; }
+}
+/* A spinner that does not turn looks stuck, so it keeps turning, slowly. */
+@media (prefers-reduced-motion: reduce) { html .spinner { animation: spin 2.4s linear infinite !important; } }

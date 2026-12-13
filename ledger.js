@@ -175,6 +175,7 @@ async function loadApiLedger() {
     const [business, debts] = await Promise.all(['/business', '/entries'].map(async (path) => (await api(path)).json()));
     businessName = business.name;
     entries = debts;
+    await loadProfile();
     apiReady = true;
     status.hidden = true;
     document.querySelectorAll('[data-action="new"], [data-action="export"]').forEach((button) => { button.disabled = false; });
@@ -330,6 +331,7 @@ function renderOverview() {
 // Today's business. Shown only when the server offers the finance records; all sums come from it.
 let financeReady = false;
 let emailReady = false;
+let profileReady = false;
 let dayPeriod = 'today';
 let dayRange = null;
 let dayItems = [];
@@ -1281,6 +1283,7 @@ function showShopMenu() {
     ${group('Account', [
       emailReady && item('send', 'Email reports', '#notifications'),
       authMode === 'clerk' && item('people', 'Account and security', 'account-security'),
+      item('files', 'Business details', 'business'),
       item('settings', 'Settings', '#settings'),
     ])}
     ${group('Support', [item('play', 'Quick tour', 'walkthrough'), authMode === 'clerk' && item('signout', 'Sign out', 'signout')])}
@@ -1448,7 +1451,9 @@ async function submitSale(form, values) {
     done: values.done === 'on', phone: values.phone.trim() || null,
     due: (paid < cents && values.due) || null, date: values.date && values.date !== localDate() ? values.date : null,
   });
-  if (saved) await refreshAfterMoney('Sale saved.');
+  if (!saved) return;
+  await refreshAfterMoney('Sale saved.');
+  showSaleDone(saved, payments, values.phone.trim(), paid);
 }
 
 async function submitExpense(form, values) {
@@ -1468,8 +1473,8 @@ async function submitExpense(form, values) {
 // ---- The customer's copy of a receipt ----
 // Drawn once on a canvas, so the preview, the picture and the PDF are the same thing.
 let slip = null;
-const contactLineKey = () => `kwanja-receipt-contact:${clerk?.user?.id || 'demo'}`;
-const receiptNumber = (id) => `KJ-${String(id).replace(/-/g, '').slice(-6).toUpperCase()}`;
+// Numbered by the server, one series for each shop. Without it, taken from the record itself.
+const receiptNumber = () => (slip.number ? `RCT-${String(slip.number).padStart(5, '0')}` : `KJ-${String(slip.id).replace(/-/g, '').slice(-6).toUpperCase()}`);
 const plainKes = (cents) => `KES ${formatAmount(cents)}`;
 // Real figures: the customer's copy is only drawn while amounts are visible.
 const kesAlways = plainKes;
@@ -1487,7 +1492,8 @@ function slipFromTxn() {
   const latest = entry?.payments.at(-1);
   const isLatest = !entry || (latest && latest.date === item.date);
   return {
-    id: item.sale_id && !now ? item.sale_id : item.id,
+    // Money taken as the sale was made belongs to the sale's own receipt.
+    id: item.sale_id && (!now || item.purpose === 'sale' || item.purpose === 'deposit') ? item.sale_id : item.id,
     customer: item.contact || entry?.contact || '',
     phone: entry?.phone || '',
     service: openSale?.description || openSale?.category || item.description || item.category || '',
@@ -1516,9 +1522,9 @@ function slipRows() {
 
 function slipText() {
   const { rows, balance } = slipRows();
-  return [`${businessName} — receipt ${receiptNumber(slip.id)}`, slip.customer && `Customer: ${slip.customer}`, slip.service && `For: ${slip.service}`,
+  return [`${businessName} — receipt ${receiptNumber()}`, shop.location, shop.phone, slip.customer && `Customer: ${slip.customer}`, slip.service && `For: ${slip.service}`,
     `Date: ${slipDate(slip.date)}`, ...rows.map(([label, cents]) => `${label}: ${kesAlways(cents)}`),
-    balance ? `Balance due: ${kesAlways(balance)}` : 'Fully paid', 'Thank you for your business.'].filter(Boolean).join('\n');
+    balance ? `Balance due: ${kesAlways(balance)}` : 'Fully paid', balance && shop.pay_to && `How to pay: ${shop.pay_to}`, shop.terms, 'Thank you for your business.'].filter(Boolean).join('\n');
 }
 
 function drawSlip(canvas) {
@@ -1528,7 +1534,9 @@ function drawSlip(canvas) {
   const family = '"DM Sans", system-ui, sans-serif';
   const ink = '#111a33';
   const muted = '#606068';
-  const facts = [['Receipt', `#${receiptNumber(slip.id)}`], ['Customer', slip.customer], ['Service', slip.service], ['Payment', slip.method], ['Date', slipDate(slip.date)]].filter(([, value]) => value);
+  const facts = [['Receipt no.', receiptNumber()], ['Customer', slip.customer], ['Date', slipDate(slip.date)], ['Paid by', slip.method]].filter(([, value]) => value);
+  const contacts = [shop.phone, shop.email].filter(Boolean).join('  ·  ');
+  const initials = (businessName || 'K').trim().split(/\s+/).slice(0, 2).map((word) => [...word][0]).join('').toUpperCase();
   let context = canvas.getContext('2d');
   // Two passes: the first measures the height, the second draws.
   const paint = (draw) => {
@@ -1588,34 +1596,56 @@ function drawSlip(canvas) {
     const line = (label, value, strong = false, color = ink) => {
       const size = strong ? 34 : 27;
       font(size, strong ? 700 : 600);
+      const amountLed = value.startsWith('KES ') && label.length > 16;
+      const labels = amountLed ? (font(26, 600), wrap(label, width - pad * 2 - 230)) : [label];
+      font(size, strong ? 700 : 600);
       const lines = wrap(value, width - pad * 2 - 230);
       y += size;
-      text(label, pad, 26, strong ? 700 : 500, strong ? color : muted);
+      const top = y;
+      labels.forEach((part, index) => { if (index) y += 33; text(part, pad, 26, strong ? 700 : amountLed ? 600 : 500, strong ? color : amountLed ? ink : muted); });
+      const bottom = y;
+      y = top;
       lines.forEach((part, index) => {
         if (index) y += size + 6;
         text(part, width - pad, size, strong ? 700 : 600, color, 'right');
       });
-      y += 20;
+      y = Math.max(y, bottom) + 20;
     };
-    centred(businessName, 40, 700, ink);
-    if (slip.contact) centred(slip.contact, 25, 500, muted);
-    y += 30;
-    const received = slip.now > 0 || balance === 0;
+    // The shop, on a navy band.
+    font(40, 700);
+    const nameLines = wrap(businessName, width - pad * 2).length;
+    const extra = [shop.tagline, shop.location, contacts].filter(Boolean).reduce((count, value) => { font(23); return count + wrap(value, width - pad * 2).length; }, 0);
+    const band = 188 + nameLines * 50 + extra * 33;
     if (draw) {
-      context.fillStyle = received ? '#0f9d68' : '#c98200';
+      context.fillStyle = ink;
+      context.fillRect(0, 0, width, band);
+      context.save();
       context.beginPath();
-      context.arc(width / 2, y + 36, 36, 0, Math.PI * 2);
+      context.arc(width / 2, 92, 48, 0, Math.PI * 2);
+      context.fillStyle = shopLogo ? '#ffffff' : '#ff6a26';
       context.fill();
-      context.strokeStyle = '#fff';
-      context.lineWidth = 7;
-      context.lineCap = 'round';
-      context.lineJoin = 'round';
-      context.beginPath();
-      if (received) { context.moveTo(width / 2 - 16, y + 37); context.lineTo(width / 2 - 4, y + 49); context.lineTo(width / 2 + 18, y + 25); }
-      else { context.moveTo(width / 2, y + 20); context.lineTo(width / 2, y + 38); context.lineTo(width / 2 + 14, y + 46); }
-      context.stroke();
+      context.clip();
+      if (shopLogo) {
+        const scale = Math.min(86 / shopLogo.width, 86 / shopLogo.height);
+        context.drawImage(shopLogo, width / 2 - shopLogo.width * scale / 2, 92 - shopLogo.height * scale / 2, shopLogo.width * scale, shopLogo.height * scale);
+      } else {
+        context.fillStyle = '#16171c';
+        context.textAlign = 'center';
+        font(40, 700);
+        context.fillText(initials, width / 2, 106);
+      }
+      context.restore();
     }
-    y += 92;
+    y = 158;
+    centred(businessName, 40, 700, '#ffffff');
+    if (shop.tagline) centred(shop.tagline, 23, 600, '#7ce5bd');
+    if (shop.location) centred(shop.location, 23, 500, '#c5cce2');
+    if (contacts) centred(contacts, 23, 500, '#c5cce2');
+    y = band + 30;
+    if (shop.kra_pin) centred(`KRA PIN ${shop.kra_pin}`, 21, 500, muted);
+    centred('RECEIPT', 25, 700, '#0f7a52');
+    y += 6;
+    const received = slip.now > 0 || balance === 0;
     centred(slip.now > 0 ? 'Payment received' : balance ? 'Amount due' : 'Paid in full', 28, 600, muted);
     const headline = kesAlways(slip.now || balance || slip.paid);
     let size = 76;
@@ -1625,13 +1655,37 @@ function drawSlip(canvas) {
     tear();
     facts.forEach(([label, value]) => line(label, value));
     tear();
+    if (slip.service) { line(slip.service, kesAlways(slip.total)); tear(); }
     rows.forEach(([label, cents]) => line(label, kesAlways(cents)));
     y += 8;
     line(balance ? 'Balance due' : 'Balance', balance ? kesAlways(balance) : 'Fully paid', true, balance ? '#8a5a00' : '#0f7a52');
+    if (balance && shop.pay_to) {
+      y += 12;
+      font(30, 700);
+      const paying = wrap(shop.pay_to, width - pad * 2 - 40);
+      const boxed = 66 + paying.length * 38;
+      if (draw) {
+        context.fillStyle = '#e8f6e4';
+        context.beginPath();
+        context.roundRect(pad, y, width - pad * 2, boxed, 20);
+        context.fill();
+      }
+      y += 36;
+      text('How to pay', width / 2, 22, 600, '#2f7a1d', 'center');
+      paying.forEach((part) => { y += 38; text(part, width / 2, 30, 700, ink, 'center'); });
+      y += 24;
+    }
+    if (shop.terms) { tear(); centred(shop.terms, 22, 500, muted); }
     y += 24;
-    centred('Thank you for your business', 27, 600, ink);
-    if (slip.powered) { y += 18; centred('Powered by Kwanja · kwanja.co.ke', 21, 500, '#9a9ca6'); }
-    return y + 40;
+    centred('Thank you for your business', 27, 700, ink);
+    if (slip.powered) { y += 14; centred('Powered by Kwanja · kwanja.co.ke', 21, 500, '#9a9ca6'); }
+    y += 46;
+    if (draw) {
+      // A torn lower edge, coloured rather than cut out so it survives the PDF.
+      context.fillStyle = '#e4e7f0';
+      for (let x = 0; x < width; x += 30) { context.beginPath(); context.moveTo(x, y); context.lineTo(x + 15, y - 14); context.lineTo(x + 30, y); context.fill(); }
+    }
+    return y;
   };
   canvas.width = width;
   canvas.height = 10;
@@ -1690,10 +1744,36 @@ async function refreshSlip() {
   canvas.toBlob((blob) => { slipPicture = blob; }, 'image/png');
 }
 
-function showSlip(data, goBack) {
+async function prepareSlip(print) {
+  const mine = slip;
+  if (profileReady && !mine.number) {
+    try {
+      const response = await api('/receipts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ record_id: mine.id }) });
+      mine.number = (await response.json()).number;
+    } catch { /* Offline: the receipt keeps the number taken from the record. */ }
+  }
+  shopLogo = null;
+  if (shop.logo) {
+    const picture = new Image();
+    picture.src = shop.logo;
+    await picture.decode().then(() => { shopLogo = picture; }, () => {});
+  }
+  if (slip !== mine) return;
+  await refreshSlip();
+  const printer = dialogContent.querySelector('.printer-wrap');
+  if (!printer) return;
+  printer.classList.remove('waiting');
+  if (!print || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const paper = printer.querySelector('.slip-canvas');
+  const finish = () => printer.classList.remove('printing');
+  printer.classList.add('printing');
+  paper.addEventListener('animationend', finish, { once: true });
+  paper.addEventListener('click', finish, { once: true });
+}
+
+function showSlip(data, goBack, print = false) {
   slip = data;
   slipReturn = goBack;
-  slip.contact = readSetting(contactLineKey());
   slip.powered = readSetting('kwanja-receipt-powered') !== 'no';
   const back = '<button class="link" type="button" data-action="slip-back">Back</button>';
   if (document.documentElement.classList.contains('hide-amounts')) {
@@ -1702,15 +1782,117 @@ function showSlip(data, goBack) {
     return;
   }
   showDialog('Customer receipt', html`<div class="slip-preview">
+    <div class="printer-wrap waiting"><div class="printer" aria-hidden="true"><i></i></div><div class="feed"><canvas class="slip-canvas" role="img"></canvas></div></div>
     <p class="help">This is exactly what your customer gets.</p>
-    <canvas class="slip-canvas" role="img"></canvas>
     <label class="field"><span>What it was for</span><input id="slip-service" maxlength="80" value="${escape(slip.service)}"></label>
-    <label class="field"><span>Your phone or location (optional)</span><input id="slip-contact" maxlength="60" value="${escape(slip.contact)}" placeholder="Shown under your business name"></label>
+    <button class="button" type="button" data-action="slip-business">${shop.saved ? 'Edit business details' : 'Add your business details'}</button>
     <label class="check"><input type="checkbox" id="slip-powered"${slip.powered ? ' checked' : ''}><span>Show “Powered by Kwanja”</span></label>
     <div class="form-foot"><button class="button primary" type="button" data-action="slip-share">${icon('whatsapp')}Share on WhatsApp</button>
       <button class="button" type="button" data-action="slip-download">Download PDF</button>${back}</div>
   </div>`, null, 'float');
-  refreshSlip();
+  prepareSlip(print);
+}
+
+let lastSale = null;
+
+function showSaleDone(sale, payments, phone, paid) {
+  lastSale = {
+    id: sale.id, customer: sale.contact || '', phone,
+    service: sale.description || sale.category || '',
+    method: payments.map((part) => (payments.length > 1 ? `${methodNames[part.method]} ${kesAlways(part.cents)}` : methodNames[part.method])).join(', '),
+    date: sale.date, total: sale.cents, now: paid, paid: sale.paid_cents, balance: sale.outstanding_cents, isLatest: true,
+  };
+  showDialog('Sale recorded', html`<div class="sale-done">
+    <span class="sale-tick" aria-hidden="true">${icon('check')}</span>
+    <strong class="day-money">${money(paid || sale.cents)}</strong>
+    <p>${escape([paid ? '' : 'On credit', sale.description || sale.category, sale.contact].filter(Boolean).join(' · '))}</p>
+    <button class="button primary" type="button" data-action="sale-receipt">Generate receipt</button>
+    <button class="button" type="button" data-action="close">Done</button>
+  </div>`, null, 'float');
+}
+
+// ---- What the receipts say about the business ----
+let shop = {};
+let shopLogo = null;
+const shopKey = () => `kwanja-shop:${clerk?.user?.id || 'demo'}`;
+const shopFields = ['tagline', 'location', 'phone', 'email', 'pay_to', 'kra_pin', 'terms', 'logo'];
+
+async function loadProfile() {
+  shop = {};
+  try {
+    // A server that cannot keep these yet leaves them on this device.
+    const onDevice = JSON.parse(readSetting(shopKey()) || '{}');
+    shop = profileReady ? await (await api('/profile')).json() : onDevice;
+    // Typed before the server could keep them: offer them until they are saved there.
+    if (profileReady && !shop.saved) shopFields.forEach((key) => { shop[key] ||= onDevice[key] || ''; });
+  } catch { /* Receipts still carry the business name. */ }
+}
+
+function paintLogo(form) {
+  form.querySelector('.logo-preview').innerHTML = form.dataset.logo
+    ? html`<img src="${escape(form.dataset.logo)}" alt="Your logo"><button class="link" type="button" data-action="logo-remove">Remove logo</button>` : '';
+}
+
+// A logo is shrunk in the browser until it is small enough to keep with the record.
+async function readLogo(file) {
+  const picture = await createImageBitmap(file);
+  for (const size of [240, 160, 110]) {
+    const scale = Math.min(1, size / Math.max(picture.width, picture.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(picture.width * scale));
+    canvas.height = Math.max(1, Math.round(picture.height * scale));
+    canvas.getContext('2d').drawImage(picture, 0, 0, canvas.width, canvas.height);
+    const data = canvas.toDataURL('image/png');
+    if (data.length <= 60_000) return data;
+  }
+  throw new Error('too detailed');
+}
+
+let shopReturn = null;
+
+function showBusiness(goBack) {
+  shopReturn = goBack;
+  const input = (name, label, extra) => textInput(name, label, shop[name] || '', extra);
+  showDialog('Business details', html`<form class="form record" data-form="profile">
+    <p class="help">${profileReady ? 'Shown on every receipt. Leave a box empty to leave it off.' : 'Shown on every receipt. Saved on this phone only for now.'}</p>
+    <div class="logo-preview"></div>
+    <label class="field"><span>Logo (optional)</span><input type="file" id="shop-logo" accept="image/png,image/jpeg,image/webp"></label>
+    ${textInput('name', 'Business name', businessName, 'maxlength="100" required')}
+    ${input('tagline', 'What you do', 'maxlength="80" placeholder="Phones, laptops, repairs"')}
+    ${input('location', 'Location', 'maxlength="120" placeholder="Building, street, town"')}
+    ${input('phone', 'Business phone', 'maxlength="24" inputmode="tel"')}
+    ${input('email', 'Business email', 'maxlength="120" inputmode="email"')}
+    ${input('pay_to', 'How customers pay you', 'maxlength="80" placeholder="M-Pesa Till or Paybill number"')}
+    ${input('kra_pin', 'KRA PIN (optional)', 'maxlength="20"')}
+    ${input('terms', 'Warranty or terms', 'maxlength="200" placeholder="30-day warranty on parts we fit"')}
+    <p class="form-error" role="alert" hidden></p>
+    <div class="form-foot"><button class="button primary" type="submit">Save details</button>${goBack ? '<button class="link" type="button" data-action="close">Cancel</button>' : ''}</div>
+  </form>`, null, 'float');
+  const form = dialogContent.querySelector('[data-form="profile"]');
+  form.dataset.logo = shop.logo || '';
+  // The business name can only be changed where the server keeps it.
+  if (!profileReady) form.elements.name.readOnly = true;
+  paintLogo(form);
+}
+
+async function submitProfile(form, values) {
+  const details = { name: values.name.trim() };
+  for (const key of shopFields) details[key] = key === 'logo' ? form.dataset.logo : (values[key] || '').trim();
+  if (!details.name) return showError(form, 'Add your business name.');
+  if (profileReady) {
+    const saved = await submitToApi(form, '/profile', details, false);
+    if (!saved) return;
+    shop = saved;
+    businessName = saved.name;
+  } else {
+    shop = { ...details, saved: true };
+    keepSetting(shopKey(), JSON.stringify(shop));
+  }
+  delete form.dataset.dirty;
+  render();
+  byId('shop-name').textContent = businessName || 'Kwanja';
+  if (shopReturn) shopReturn(); else dialog.close();
+  notify('Business details saved.');
 }
 
 function readSetting(key) {
@@ -1722,7 +1904,7 @@ function keepSetting(key, value) {
 
 async function shareSlip() {
   if (!slipPicture) return notify('The receipt is still being prepared.');
-  const file = new File([slipPicture], `${receiptNumber(slip.id)}.png`, { type: 'image/png' });
+  const file = new File([slipPicture], `${receiptNumber()}.png`, { type: 'image/png' });
   if (navigator.canShare?.({ files: [file] })) {
     try {
       await navigator.share({ files: [file] });
@@ -2147,11 +2329,15 @@ const clickActions = {
   'receipt-share': () => showSlip(slipFromTxn(), paintTxn),
   'entry-receipt': () => { const entry = activeEntry; showSlip(slipFromEntry(entry), () => showDetail(entry)); },
   'slip-back': () => slipReturn(),
+  business: () => showBusiness(null),
+  'slip-business': () => { const [data, goBack] = [slip, slipReturn]; showBusiness(() => showSlip(data, goBack)); },
+  'logo-remove': () => { const form = dialogContent.querySelector('[data-form="profile"]'); form.dataset.logo = ''; form.dataset.dirty = 'true'; paintLogo(form); },
+  'sale-receipt': () => showSlip(lastSale, () => dialog.close(), true),
   'slip-reveal': () => { togglePrivacy(); showSlip(slip, slipReturn); },
   'slip-share': shareSlip,
   'slip-download': () => {
     const canvas = dialogContent.querySelector('.slip-canvas');
-    downloadCsv(slipPdf(canvas), `${receiptNumber(slip.id)}.pdf`, 'Receipt downloaded.');
+    downloadCsv(slipPdf(canvas), `${receiptNumber()}.pdf`, 'Receipt downloaded.');
   },
   'copy-code': async (button) => {
     try {
@@ -2244,7 +2430,7 @@ const clickActions = {
 };
 const submitActions = {
   new: submitNew, payment: submitPayment, sms: submitSms, reminder: submitReminder,
-  'follow-up': submitFollowUp, sale: submitSale, expense: submitExpense, 'money-sms': submitMoneySms, transfer: submitTransfer, txn: submitTxn, 'import-preview': previewImport, 'import-save': saveImport, export: exportLedger,
+  'follow-up': submitFollowUp, sale: submitSale, profile: submitProfile, expense: submitExpense, 'money-sms': submitMoneySms, transfer: submitTransfer, txn: submitTxn, 'import-preview': previewImport, 'import-save': saveImport, export: exportLedger,
 };
 
 let installPrompt;
@@ -2494,12 +2680,15 @@ async function startOAuth(button) {
   }
 }
 
+const doneBooting = () => document.documentElement.classList.remove('booting');
+
 async function bootApi() {
   try {
     const config = await (await api('/config')).json();
     workshopLedger = config.workshop_ledger === true;
     financeReady = config.finance === true;
     emailReady = config.email === true;
+    profileReady = config.profile === true;
     if (config.auth === 'demo') {
       authMode = 'demo';
       if (isWorkspaceRoute()) return finishDemo();
@@ -2514,6 +2703,7 @@ async function bootApi() {
     return publicRoute(false);
   }
   if (oauthCallback) return completeOAuth();
+  if (!clerk.user) keepSetting('kwanja-signed-in', '');
   if (clerk.user && !publicHashes.has(location.hash)) return afterSignIn();
   return publicRoute(false);
 }
@@ -2523,6 +2713,7 @@ async function afterSignIn() {
   try {
     const me = await (await api('/me')).json();
     if (!me.business) { openWelcome('business'); return; }
+    keepSetting('kwanja-signed-in', '1');
     hideWelcome();
     await loadApiLedger();
   } catch (error) {
@@ -2534,6 +2725,7 @@ async function afterSignIn() {
 }
 
 async function leaveSession({ expired = false } = {}) {
+  keepSetting('kwanja-signed-in', '');
   const destination = signOutUrl().href;
   try {
     await clerk?.signOut({ redirectUrl: destination });
@@ -2544,6 +2736,7 @@ async function leaveSession({ expired = false } = {}) {
     }
   }
   entries = [];
+  shop = {};
   reportSettings = null;
   apiReady = false;
   if (dialog.open) dialog.close();
@@ -2881,6 +3074,21 @@ document.addEventListener('click', (event) => {
   if (button) clickActions[button.dataset.action](button);
 });
 
+dialog.addEventListener('change', async (event) => {
+  if (event.target.id !== 'shop-logo' || !event.target.files[0]) return;
+  const form = event.target.closest('form');
+  try {
+    form.dataset.logo = await readLogo(event.target.files[0]);
+    form.dataset.dirty = 'true';
+    paintLogo(form);
+    showError(form, '');
+    form.querySelector('.form-error').hidden = true;
+  } catch {
+    showError(form, 'That picture could not be used. Try a smaller PNG or JPEG.');
+    form.querySelector('.form-error').hidden = false;
+  }
+});
+
 dialog.addEventListener('submit', (event) => {
   event.preventDefault();
   const form = event.target;
@@ -2894,7 +3102,6 @@ dialog.addEventListener('submit', (event) => {
 
 dialog.addEventListener('input', (event) => {
   if (event.target.id === 'slip-service') { slip.service = event.target.value.trim(); refreshSlip(); }
-  if (event.target.id === 'slip-contact') { slip.contact = event.target.value.trim(); keepSetting(contactLineKey(), slip.contact); refreshSlip(); }
   if (event.target.id === 'slip-powered') { slip.powered = event.target.checked; keepSetting('kwanja-receipt-powered', slip.powered ? 'yes' : 'no'); refreshSlip(); }
   if (dialog.classList.contains('float') && event.target.form) event.target.form.dataset.dirty = 'true';
   const form = event.target.closest('form[data-form="sale"]');
@@ -3103,10 +3310,11 @@ if (pwaEnabled && navigator.onLine && !byId('settings-view') && launchUrl.search
   render();
   publicRoute(false);
   if (apiMode) {
-    bootApi();
+    bootApi().finally(doneBooting);
   } else if (isWorkspaceRoute()) {
     try { if (localStorage.getItem(onboardedKey)) finishDemo(); } catch { /* storage unavailable */ }
   }
+  if (!apiMode) doneBooting();
 }
 
 /* Themed dropdowns. A button and listbox replace the browser's native select popup in every browser, and a suggestion list
