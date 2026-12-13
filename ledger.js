@@ -801,6 +801,7 @@ function showDetail(entry) {
     <div class="tiles">
       ${balance > 0 && entry.direction === 'receivable' ? tile('reminder', 'send', 'Remind') : ''}
       ${workshopLedger ? tile('follow-up', 'edit', 'Details') : ''}
+      ${entry.direction === 'receivable' ? tile('entry-receipt', 'files', 'Receipt') : ''}
       ${tile('repeat-entry', 'repeat', 'New entry')}
     </div>
     ${balance > 0 ? html`<button class="button primary block-pay" type="button" data-action="payment">${icon('down')}<span>${t('Record payment')}</span></button>` : ''}
@@ -1256,26 +1257,34 @@ async function copyReminder() {
 }
 
 function showShopMenu() {
-  const item = (iconName, label, target, tone = '') => {
-    const content = html`<span class="tool-icon ${tone}">${icon(iconName)}</span><span>${label}</span>${icon('chevron')}`;
-    return target.startsWith('#') ? html`<a href="${target}" data-action="close">${content}</a>`
-      : html`<button type="button" data-action="${target}">${content}</button>`;
+  const { page, filter } = route();
+  const here = filter === 'followup' ? '#ledger/followup' : `#${page}`;
+  const item = (iconName, label, target) => {
+    const content = `${icon(iconName)}<span>${label}</span>`;
+    return target.startsWith('#') ? `<a href="${target}" data-action="close"${target === here ? ' aria-current="page"' : ''}>${content}</a>`
+      : `<button type="button" data-action="${target}">${content}</button>`;
   };
-  showDialog('Menu', html`<div class="shop-menu">
-    <h3>Business</h3>
-    <div>
-      ${financeReady ? item('wallet', 'Transaction history', '#history', 'blue') : ''}
-      ${financeReady ? item('check', 'Close the day', '#closing', 'green') : ''}
-      ${workshopLedger ? item('whatsapp', 'Follow-ups', '#ledger/followup', 'green') : ''}
-      ${item('files', apiMode && workshopLedger ? 'Import or export CSV' : 'Export CSV', apiMode && workshopLedger ? 'ledger-files' : 'export', 'orange')}
-    </div>
-    <h3>Account &amp; help</h3>
-    <div>
-      ${emailReady ? item('send', 'Email reports', '#notifications') : ''}
-      ${item('settings', 'Settings', '#settings')}
-      ${item('play', 'Take a quick tour', 'walkthrough')}
-    </div>
-  </div>`);
+  const group = (title, items) => (items.some(Boolean) ? `<h3>${title}</h3><div>${items.filter(Boolean).join('')}</div>` : '');
+  const canImport = apiMode && workshopLedger;
+  const email = authMode === 'clerk' ? clerk?.user?.primaryEmailAddress?.emailAddress || '' : 'Demo workspace';
+  const initials = (businessName || 'Kwanja').trim().split(/\s+/).slice(0, 2).map((word) => [...word][0]).join('').toUpperCase();
+  showDialog('Menu', html`<nav class="drawer-menu" aria-label="Menu">
+    <div class="drawer-who"><span aria-hidden="true">${escape(initials)}</span><p><strong>${escape(businessName || 'Kwanja')}</strong><small>${escape(email)}</small></p></div>
+    ${group('Business', [
+      item('home', 'Overview', '#overview'),
+      financeReady && item('wallet', 'Transactions', '#history'),
+      workshopLedger && item('whatsapp', 'Follow-ups', '#ledger/followup'),
+      financeReady && item('check', 'Close the day', '#closing'),
+    ])}
+    ${group('M-Pesa', [financeReady && item('files', 'Paste M-Pesa SMS', 'money-sms')])}
+    ${group('Data', [canImport && item('download', 'Import records', 'import'), item('send', 'Export records', 'export')])}
+    ${group('Account', [
+      emailReady && item('send', 'Email reports', '#notifications'),
+      authMode === 'clerk' && item('people', 'Account and security', 'account-security'),
+      item('settings', 'Settings', '#settings'),
+    ])}
+    ${group('Support', [item('play', 'Quick tour', 'walkthrough'), authMode === 'clerk' && item('signout', 'Sign out', 'signout')])}
+  </nav>`, null, 'drawer');
 }
 
 // Recording money. These screens need the finance records on the server.
@@ -1456,6 +1465,277 @@ async function submitExpense(form, values) {
   if (saved) await refreshAfterMoney('Expense saved.');
 }
 
+// ---- The customer's copy of a receipt ----
+// Drawn once on a canvas, so the preview, the picture and the PDF are the same thing.
+let slip = null;
+const contactLineKey = () => `kwanja-receipt-contact:${clerk?.user?.id || 'demo'}`;
+const receiptNumber = (id) => `KJ-${String(id).replace(/-/g, '').slice(-6).toUpperCase()}`;
+const plainKes = (cents) => `KES ${formatAmount(cents)}`;
+// Real figures: the customer's copy is only drawn while amounts are visible.
+const kesAlways = plainKes;
+// A receipt is kept, so its date carries the year.
+const slipDate = (value) => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(`${value}T00:00:00`));
+
+function slipFromTxn() {
+  const item = openTxn;
+  const entry = linkedEntry(item);
+  const parts = paidTogether(item);
+  const now = item.flow === 'in' ? parts.reduce((sum, part) => sum + part.cents, 0) : 0;
+  const total = openSale ? openSale.cents : entry ? entry.cents : now;
+  const paid = openSale ? openSale.paid_cents : entry ? paidTotal(entry) : now;
+  const balance = openSale ? openSale.outstanding_cents : entry ? outstanding(entry) : 0;
+  const latest = entry?.payments.at(-1);
+  const isLatest = !entry || (latest && latest.date === item.date);
+  return {
+    id: item.sale_id && !now ? item.sale_id : item.id,
+    customer: item.contact || entry?.contact || '',
+    phone: entry?.phone || '',
+    service: openSale?.description || openSale?.category || item.description || item.category || '',
+    method: parts.filter((part) => part.method).map((part) => (parts.length > 1 ? `${methodNames[part.method]} ${kesAlways(part.cents)}` : methodNames[part.method])).join(', '),
+    date: item.date,
+    total, now, paid, balance, isLatest,
+  };
+}
+
+function slipFromEntry(entry) {
+  const last = entry.payments.at(-1);
+  return {
+    id: entry.id, customer: entry.contact, phone: entry.phone || '', service: entry.note || entry.job_reference || '', method: '',
+    date: last?.date || entry.date, total: entry.cents, now: 0, paid: paidTotal(entry), balance: outstanding(entry), isLatest: true,
+  };
+}
+
+function slipRows() {
+  const { total, now, paid, balance, isLatest } = slip;
+  const rows = [['Total', total]];
+  if (now && paid - now > 0) rows.push([isLatest ? 'Paid before' : 'Other payments', paid - now]);
+  if (now) rows.push([slip.date === localDate() ? 'Paid today' : 'This payment', now]);
+  else rows.push(['Paid so far', paid]);
+  return { rows, balance };
+}
+
+function slipText() {
+  const { rows, balance } = slipRows();
+  return [`${businessName} — receipt ${receiptNumber(slip.id)}`, slip.customer && `Customer: ${slip.customer}`, slip.service && `For: ${slip.service}`,
+    `Date: ${slipDate(slip.date)}`, ...rows.map(([label, cents]) => `${label}: ${kesAlways(cents)}`),
+    balance ? `Balance due: ${kesAlways(balance)}` : 'Fully paid', 'Thank you for your business.'].filter(Boolean).join('\n');
+}
+
+function drawSlip(canvas) {
+  const width = 720;
+  const pad = 52;
+  const { rows, balance } = slipRows();
+  const family = '"DM Sans", system-ui, sans-serif';
+  const ink = '#111a33';
+  const muted = '#606068';
+  const facts = [['Receipt', `#${receiptNumber(slip.id)}`], ['Customer', slip.customer], ['Service', slip.service], ['Payment', slip.method], ['Date', slipDate(slip.date)]].filter(([, value]) => value);
+  let context = canvas.getContext('2d');
+  // Two passes: the first measures the height, the second draws.
+  const paint = (draw) => {
+    let y = 64;
+    const font = (size, weight = 500) => { context.font = `${weight} ${size}px ${family}`; };
+    const wrap = (value, maxWidth) => {
+      const lines = [''];
+      for (const word of String(value).split(/\s+/)) {
+        const next = lines.at(-1) ? `${lines.at(-1)} ${word}` : word;
+        if (context.measureText(next).width <= maxWidth) lines[lines.length - 1] = next;
+        else {
+          let rest = word;
+          if (lines.at(-1)) lines.push('');
+          while (context.measureText(rest).width > maxWidth) {
+            let cut = rest.length - 1;
+            while (cut > 1 && context.measureText(rest.slice(0, cut)).width > maxWidth) cut -= 1;
+            lines[lines.length - 1] = rest.slice(0, cut);
+            lines.push('');
+            rest = rest.slice(cut);
+          }
+          lines[lines.length - 1] = rest;
+        }
+      }
+      return lines;
+    };
+    const text = (value, x, size, weight, color, align = 'left') => {
+      if (!draw) return;
+      font(size, weight);
+      context.fillStyle = color;
+      context.textAlign = align;
+      context.fillText(value, x, y);
+    };
+    const centred = (value, size, weight, color, gap = 10) => {
+      font(size, weight);
+      for (const line of wrap(value, width - pad * 2)) {
+        y += size;
+        text(line, width / 2, size, weight, color, 'center');
+        y += gap;
+      }
+    };
+    const tear = () => {
+      y += 24;
+      if (draw) {
+        context.strokeStyle = '#c9cbd4';
+        context.lineWidth = 3;
+        context.setLineDash([10, 12]);
+        context.beginPath();
+        context.moveTo(34, y);
+        context.lineTo(width - 34, y);
+        context.stroke();
+        context.setLineDash([]);
+        context.fillStyle = '#eef0f6';
+        for (const x of [0, width]) { context.beginPath(); context.arc(x, y, 22, 0, Math.PI * 2); context.fill(); }
+      }
+      y += 26;
+    };
+    const line = (label, value, strong = false, color = ink) => {
+      const size = strong ? 34 : 27;
+      font(size, strong ? 700 : 600);
+      const lines = wrap(value, width - pad * 2 - 230);
+      y += size;
+      text(label, pad, 26, strong ? 700 : 500, strong ? color : muted);
+      lines.forEach((part, index) => {
+        if (index) y += size + 6;
+        text(part, width - pad, size, strong ? 700 : 600, color, 'right');
+      });
+      y += 20;
+    };
+    centred(businessName, 40, 700, ink);
+    if (slip.contact) centred(slip.contact, 25, 500, muted);
+    y += 30;
+    const received = slip.now > 0 || balance === 0;
+    if (draw) {
+      context.fillStyle = received ? '#0f9d68' : '#c98200';
+      context.beginPath();
+      context.arc(width / 2, y + 36, 36, 0, Math.PI * 2);
+      context.fill();
+      context.strokeStyle = '#fff';
+      context.lineWidth = 7;
+      context.lineCap = 'round';
+      context.lineJoin = 'round';
+      context.beginPath();
+      if (received) { context.moveTo(width / 2 - 16, y + 37); context.lineTo(width / 2 - 4, y + 49); context.lineTo(width / 2 + 18, y + 25); }
+      else { context.moveTo(width / 2, y + 20); context.lineTo(width / 2, y + 38); context.lineTo(width / 2 + 14, y + 46); }
+      context.stroke();
+    }
+    y += 92;
+    centred(slip.now > 0 ? 'Payment received' : balance ? 'Amount due' : 'Paid in full', 28, 600, muted);
+    const headline = kesAlways(slip.now || balance || slip.paid);
+    let size = 76;
+    font(size, 700);
+    while (context.measureText(headline).width > width - pad * 2 && size > 34) { size -= 4; font(size, 700); }
+    centred(headline, size, 700, ink);
+    tear();
+    facts.forEach(([label, value]) => line(label, value));
+    tear();
+    rows.forEach(([label, cents]) => line(label, kesAlways(cents)));
+    y += 8;
+    line(balance ? 'Balance due' : 'Balance', balance ? kesAlways(balance) : 'Fully paid', true, balance ? '#8a5a00' : '#0f7a52');
+    y += 24;
+    centred('Thank you for your business', 27, 600, ink);
+    if (slip.powered) { y += 18; centred('Powered by Kwanja · kwanja.co.ke', 21, 500, '#9a9ca6'); }
+    return y + 40;
+  };
+  canvas.width = width;
+  canvas.height = 10;
+  const height = paint(false);
+  canvas.height = height;
+  context = canvas.getContext('2d');
+  context.fillStyle = '#ffffff';
+  context.fillRect(0, 0, width, height);
+  paint(true);
+  canvas.setAttribute('aria-label', slipText());
+}
+
+// A one-page PDF holding the picture. Small enough to write by hand.
+function slipPdf(canvas) {
+  const jpeg = Uint8Array.from(atob(canvas.toDataURL('image/jpeg', 0.92).split(',')[1]), (char) => char.charCodeAt(0));
+  const width = 360;
+  const height = Math.round(canvas.height / 2);
+  const draw = `q ${width} 0 0 ${height} 0 0 cm /I Do Q`;
+  const objects = [
+    ['<</Type/Catalog/Pages 2 0 R>>'],
+    ['<</Type/Pages/Kids[3 0 R]/Count 1>>'],
+    [`<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${width} ${height}]/Resources<</XObject<</I 4 0 R>>>>/Contents 5 0 R>>`],
+    [`<</Type/XObject/Subtype/Image/Width ${canvas.width}/Height ${canvas.height}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${jpeg.length}>>\nstream\n`, jpeg, '\nendstream'],
+    [`<</Length ${draw.length}>>\nstream\n${draw}\nendstream`],
+  ];
+  const chunks = [];
+  const offsets = [];
+  let length = 0;
+  const push = (part) => {
+    const bytes = typeof part === 'string' ? new TextEncoder().encode(part) : part;
+    chunks.push(bytes);
+    length += bytes.length;
+  };
+  push('%PDF-1.4\n');
+  objects.forEach((parts, index) => {
+    offsets.push(length);
+    push(`${index + 1} 0 obj\n`);
+    parts.forEach(push);
+    push('\nendobj\n');
+  });
+  const table = length;
+  push(`xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${offsets.map((offset) => `${String(offset).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<</Size ${objects.length + 1}/Root 1 0 R>>\nstartxref\n${table}\n%%EOF`);
+  return new Blob(chunks, { type: 'application/pdf' });
+}
+
+let slipPicture = null;
+let slipReturn = null;
+
+async function refreshSlip() {
+  const canvas = dialogContent.querySelector('.slip-canvas');
+  if (!canvas) return;
+  await Promise.all([500, 600, 700].map((weight) => document.fonts.load(`${weight} 30px "DM Sans"`)));
+  drawSlip(canvas);
+  slipPicture = null;
+  // Made ahead of time: sharing must start straight from the tap.
+  canvas.toBlob((blob) => { slipPicture = blob; }, 'image/png');
+}
+
+function showSlip(data, goBack) {
+  slip = data;
+  slipReturn = goBack;
+  slip.contact = readSetting(contactLineKey());
+  slip.powered = readSetting('kwanja-receipt-powered') !== 'no';
+  const back = '<button class="link" type="button" data-action="slip-back">Back</button>';
+  if (document.documentElement.classList.contains('hide-amounts')) {
+    showDialog('Customer receipt', html`<p class="help">Amounts are hidden. Show them to check the receipt before you share it.</p>
+      <button class="button primary" type="button" data-action="slip-reveal">Show amounts</button>${back}`, null, 'float');
+    return;
+  }
+  showDialog('Customer receipt', html`<div class="slip-preview">
+    <p class="help">This is exactly what your customer gets.</p>
+    <canvas class="slip-canvas" role="img"></canvas>
+    <label class="field"><span>What it was for</span><input id="slip-service" maxlength="80" value="${escape(slip.service)}"></label>
+    <label class="field"><span>Your phone or location (optional)</span><input id="slip-contact" maxlength="60" value="${escape(slip.contact)}" placeholder="Shown under your business name"></label>
+    <label class="check"><input type="checkbox" id="slip-powered"${slip.powered ? ' checked' : ''}><span>Show “Powered by Kwanja”</span></label>
+    <div class="form-foot"><button class="button primary" type="button" data-action="slip-share">${icon('whatsapp')}Share on WhatsApp</button>
+      <button class="button" type="button" data-action="slip-download">Download PDF</button>${back}</div>
+  </div>`, null, 'float');
+  refreshSlip();
+}
+
+function readSetting(key) {
+  try { return localStorage.getItem(key) || ''; } catch { return ''; }
+}
+function keepSetting(key, value) {
+  try { localStorage.setItem(key, value); } catch { /* private browsing */ }
+}
+
+async function shareSlip() {
+  if (!slipPicture) return notify('The receipt is still being prepared.');
+  const file = new File([slipPicture], `${receiptNumber(slip.id)}.png`, { type: 'image/png' });
+  if (navigator.canShare?.({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file] });
+    } catch (error) {
+      if (error.name !== 'AbortError') notify('Could not share. Use Download PDF instead.');
+    }
+    return;
+  }
+  const phone = kenyanMobile(slip.phone || '');
+  window.open(`https://wa.me/${phone ? phone.slice(1) : ''}?text=${encodeURIComponent(slipText())}`, '_blank', 'noopener,noreferrer');
+  notify('WhatsApp opened with the details as text.');
+}
+
 // Looking at one transaction, and putting it right.
 let openTxn = null;
 let openSale = null;
@@ -1470,24 +1750,83 @@ async function showTxn(id) {
       return notify(error.message);
     }
   }
+  paintTxn();
+}
+
+const clock = (value) => clockFormat.format(new Date(value));
+// One payment split between M-Pesa and cash is saved as two rows made together.
+const paidTogether = (item) => (item.sale_id && item.flow === 'in'
+  ? [...txnIndex.values()].filter((other) => other.sale_id === item.sale_id && other.flow === 'in' && !other.reversed && Math.abs(new Date(other.created_at) - new Date(item.created_at)) < 5000)
+  : [item]);
+const linkedEntry = (item) => entries.find((entry) => entry.id === (item.entry_id || openSale?.entry_id));
+const canReceipt = (item) => !item.reversed && !openSale?.voided && ['sale', 'deposit', 'debt', 'credit'].includes(item.purpose)
+  && linkedEntry(item)?.direction !== 'payable';
+
+function factList(rows) {
+  return `<dl class="txn-facts">${rows.filter(([, value]) => value).map(([label, value]) => `<div><dt>${label}</dt><dd${/KES/.test(value) ? ' class="day-money"' : ''}>${escape(value)}</dd></div>`).join('')}</dl>`;
+}
+
+function paintTxn() {
   const item = openTxn;
-  const rows = [['Type', purposeNames[item.purpose]], ['Paid by', methodNames[item.method]], ['Name', item.contact], ['Category', item.category],
-    ['Note', item.description], ['M-Pesa code', item.reference], ['Date', `${displayDate(item.date)}, ${clockFormat.format(new Date(item.created_at))}`],
-    ['Recorded from', item.source === 'sms' ? 'M-Pesa SMS' : item.source === 'statement' ? 'Statement' : 'Typed in']];
-  if (openSale) rows.push(['Sale total', money(openSale.cents)], ['Paid', money(openSale.paid_cents)], ['Still owed', money(openSale.outstanding_cents)], ['Work', openSale.earned_on ? 'Finished' : 'Not finished']);
-  const button = (name, label, tone = '') => `<button class="button ${tone}" type="button" data-action="txn-do" data-do="${name}">${label}</button>`;
-  const actions = [];
-  if (item.reversed) rows.push(['Removed', item.corrected_at ? `${displayDate(item.corrected_at.slice(0, 10))}, ${clockFormat.format(new Date(item.corrected_at))}` : 'Yes']);
-  if (openSale && !openSale.voided && !item.reversed) {
-    if (!openSale.earned_on) actions.push(button('done', 'Mark work finished', 'primary'), button('cancel', 'Cancel the job'));
-    else if (!openSale.outstanding_cents && openSale.paid_cents) actions.push(button('refund', 'Give a refund'));
-    actions.push(button('undo', 'Sale recorded by mistake'));
+  const entry = linkedEntry(item);
+  const parts = paidTogether(item);
+  const cents = parts.reduce((sum, part) => sum + part.cents, 0);
+  const owed = openSale ? openSale.outstanding_cents : entry ? outstanding(entry) : 0;
+  const total = openSale ? openSale.cents : entry?.cents;
+  const paid = openSale ? openSale.paid_cents : entry ? paidTotal(entry) : null;
+  const spent = ['expense', 'stock', 'supplier', 'fee', 'withdrawal', 'refund'].includes(item.purpose);
+  const [tone, status] = item.reversed || openSale?.voided ? ['gone', 'Removed']
+    : owed ? ['owing', paid ? 'Partly paid' : 'Not paid']
+      : item.purpose === 'transfer' ? ['sale', 'Moved'] : spent ? ['spent', item.purpose === 'refund' ? 'Refunded' : 'Paid'] : ['settled', 'Received'];
+  const glyph = item.purpose === 'transfer' ? 'repeat' : spent ? 'out' : item.purpose === 'credit' ? 'ledger' : 'in';
+  const method = parts.length > 1 ? parts.map((part) => `${methodNames[part.method]} ${money(part.cents)}`).join(' + ') : methodNames[item.method];
+  const rows = [
+    [spent ? 'Paid to' : 'Customer', item.contact],
+    ['Type', [purposeNames[item.purpose], item.category !== purposeNames[item.purpose] && item.category].filter(Boolean).join(' · ')],
+    ['Paid by', method],
+    ['Date', `${displayDate(item.date)}, ${clock(item.created_at)}`],
+    ['Job reference', entry?.job_reference],
+    ...(total ? [['Original amount', money(total)], ['Amount paid', money(paid)], ['Outstanding', money(owed)]] : []),
+    ['Work', openSale && !openSale.earned_on ? 'Not finished' : ''],
+    ['Recorded from', item.source === 'sms' ? 'M-Pesa SMS' : item.source === 'statement' ? 'Statement' : ''],
+    ['Removed', item.reversed ? (item.corrected_at ? `${displayDate(item.corrected_at.slice(0, 10))}, ${clock(item.corrected_at)}` : 'Yes') : ''],
+  ];
+  const history = entry ? [...entry.payments].reverse().map((payment) => `<li><span>${displayDate(payment.date)}${payment.is_deposit ? ' · Deposit' : ''}${payment.reference ? ` · ${escape(payment.reference)}` : ''}</span><strong class="day-money">${money(payment.cents)}</strong></li>`).join('') : '';
+
+  const button = (name, label, tone2 = '') => `<button class="button ${tone2}" type="button" data-action="txn-do" data-do="${name}">${label}</button>`;
+  const plain = (action, label, tone2 = '') => `<button class="button ${tone2}" type="button" data-action="${action}">${label}</button>`;
+  const main = [];
+  const more = [];
+  const risky = [];
+  const live = !item.reversed && !openSale?.voided;
+  if (live && openSale && !openSale.earned_on) main.push(button('done', 'Mark work finished', 'primary'));
+  if (live && entry && owed > 0) main.push(plain('receipt-pay', 'Record payment', main.length ? '' : 'primary'));
+  if (canReceipt(item)) (main.length ? more : main).push(plain('receipt-share', 'Share receipt', main.length ? '' : 'primary'));
+  if (live && entry && owed > 0 && entry.direction === 'receivable') more.push(plain('receipt-remind', 'Send reminder'));
+  if (entry) more.push(plain('txn-ledger', entry.job_reference ? 'View linked job' : 'View balance'));
+  if (live && openSale) {
+    if (!openSale.earned_on) risky.push(button('cancel', 'Cancel the job'));
+    else if (!openSale.outstanding_cents && openSale.paid_cents) risky.push(button('refund', 'Issue refund'));
+    risky.push(button('undo', 'Sale recorded by mistake'));
   }
-  if (!item.reversed && !['sale', 'refund', 'credit'].includes(item.purpose)) actions.push(button('reverse', item.purpose === 'transfer' ? 'Moved by mistake' : 'Payment recorded by mistake'));
-  if (entries.some((entry) => entry.id === item.entry_id)) actions.push(`<button class="button" type="button" data-action="txn-ledger">Open in ledger</button>`);
-  showDialog('Transaction', html`<p class="sms-found"><strong class="day-money">${item.flow ? signedMoney(item.flow === 'in' ? item.cents : -item.cents) : money(item.cents)}</strong></p>
-    <dl class="txn-facts">${rows.filter(([, value]) => value).map(([label, value]) => `<div><dt>${label}</dt><dd${/KES/.test(value) ? ' class="day-money"' : ''}>${escape(value)}</dd></div>`).join('')}</dl>
-    <div class="txn-actions">${actions.join('')}</div>`);
+  if (!item.reversed && !['sale', 'refund', 'credit'].includes(item.purpose)) risky.push(button('reverse', item.purpose === 'transfer' ? 'Moved by mistake' : 'Payment recorded by mistake'));
+
+  const title = item.description || item.category || purposeNames[item.purpose];
+  showDialog('Receipt', html`<div class="slip">
+    <div class="slip-top ${tone}">
+      <span class="slip-badge">${icon(glyph)}</span>
+      <strong class="slip-amount day-money${formatAmount(cents).length > 9 ? ' long' : ''}">${item.flow ? signedMoney(item.flow === 'in' ? cents : -cents) : money(cents)}</strong>
+      <span class="slip-state">${status}</span>
+      <p>${escape(title)}</p>
+    </div>
+    <div class="slip-tear" aria-hidden="true"></div>
+    ${factList(rows)}
+    ${item.reference ? `<button type="button" class="slip-ref" data-action="copy-code" data-code="${escape(item.reference)}"><span><small>M-Pesa code</small><strong>${escape(item.reference)}</strong></span><em>Copy</em></button>` : ''}
+    ${history ? `<details class="slip-history"><summary>Payment history (${entry.payments.length})</summary><ul>${history}</ul></details>` : ''}
+    ${more.length ? `<div class="slip-actions"><div>${more.join('')}</div></div>` : ''}
+    ${risky.length ? `<div class="slip-risky">${risky.join('')}</div>` : ''}
+    ${main.length ? `<div class="form-foot">${main.join('')}</div>` : ''}
+  </div>`, null, 'float');
 }
 
 function showTxnConfirm(action) {
@@ -1503,7 +1842,7 @@ function showTxnConfirm(action) {
     <p class="help">${copy[1]}</p>
     ${action === 'refund' ? amountField(String(sale.paid_cents / 100)) : ''}
     ${action === 'refund' || (action === 'cancel' && sale.paid_cents) ? choices('Returned by', 'method', payMethods) : ''}
-    ${formEnd(copy[2])}</form>`);
+    <div class="form-foot">${formEnd(copy[2])}<button class="link" type="button" data-action="receipt-back">Back to receipt</button></div></form>`, null, 'float');
 }
 
 async function submitTxn(form, values) {
@@ -1801,7 +2140,29 @@ const clickActions = {
   },
   txn: (button) => showTxn(button.dataset.id),
   'txn-do': (button) => showTxnConfirm(button.dataset.do),
-  'txn-ledger': () => showDetail(entries.find((entry) => entry.id === openTxn.entry_id)),
+  'txn-ledger': () => showDetail(linkedEntry(openTxn)),
+  'receipt-back': paintTxn,
+  'receipt-pay': () => { activeEntry = linkedEntry(openTxn); showPayment(); },
+  'receipt-remind': () => { activeEntry = linkedEntry(openTxn); showReminder(); },
+  'receipt-share': () => showSlip(slipFromTxn(), paintTxn),
+  'entry-receipt': () => { const entry = activeEntry; showSlip(slipFromEntry(entry), () => showDetail(entry)); },
+  'slip-back': () => slipReturn(),
+  'slip-reveal': () => { togglePrivacy(); showSlip(slip, slipReturn); },
+  'slip-share': shareSlip,
+  'slip-download': () => {
+    const canvas = dialogContent.querySelector('.slip-canvas');
+    downloadCsv(slipPdf(canvas), `${receiptNumber(slip.id)}.pdf`, 'Receipt downloaded.');
+  },
+  'copy-code': async (button) => {
+    try {
+      await navigator.clipboard.writeText(button.dataset.code);
+      button.classList.add('copied');
+      button.querySelector('em').textContent = 'Copied';
+      setTimeout(() => { button.classList.remove('copied'); button.querySelector('em').textContent = 'Copy'; }, 1800);
+    } catch {
+      notify('Could not copy. The code is shown on the receipt.');
+    }
+  },
   'shop-menu': showShopMenu,
   'day-period': (button) => { dayPeriod = button.dataset.period; renderDay(); },
   'day-dates': () => showDayDates(),
@@ -2532,6 +2893,9 @@ dialog.addEventListener('submit', (event) => {
 });
 
 dialog.addEventListener('input', (event) => {
+  if (event.target.id === 'slip-service') { slip.service = event.target.value.trim(); refreshSlip(); }
+  if (event.target.id === 'slip-contact') { slip.contact = event.target.value.trim(); keepSetting(contactLineKey(), slip.contact); refreshSlip(); }
+  if (event.target.id === 'slip-powered') { slip.powered = event.target.checked; keepSetting('kwanja-receipt-powered', slip.powered ? 'yes' : 'no'); refreshSlip(); }
   if (dialog.classList.contains('float') && event.target.form) event.target.form.dataset.dirty = 'true';
   const form = event.target.closest('form[data-form="sale"]');
   if (form) updateSaleSums(form);
@@ -2618,7 +2982,7 @@ dialog.addEventListener('click', (event) => {
     if (!event.target.closest('button')) dialog.close();
     return;
   }
-  if (!dialog.classList.contains('float') || event.target !== dialog) return;
+  if (!dialog.matches('.float, .drawer') || event.target !== dialog) return;
   const box = dialog.getBoundingClientRect();
   if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) requestClose();
 });
