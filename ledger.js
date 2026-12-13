@@ -1,12 +1,9 @@
 'use strict';
 
 const byId = (id) => document.getElementById(id);
-const language = window.KwanjaLanguage || {
-  code: 'en',
-  text: (message, values = {}) => (message ?? '').replace(/\{(\w+)\}/g, (token, name) => values[name] ?? token),
-  html: (chunks, ...values) => chunks.reduce((sum, chunk, index) => sum + chunk + (values[index] ?? ''), ''),
-};
-const { text: t, html } = language;
+// t fills {name} placeholders; html builds markup. Values are escaped by the caller.
+const t = (message, values = {}) => (message ?? '').replace(/\{(\w+)\}/g, (token, name) => values[name] ?? token);
+const html = (chunks, ...values) => chunks.reduce((sum, chunk, index) => sum + chunk + (values[index] ?? ''), '');
 const storageKey = 'kwanja-demo-ledger';
 // config.js sets window.KWANJA_API: '' = same origin as the page, 'https://api.example.com' = a separate API origin, null = offline demo.
 const apiBase = window.KWANJA_API === undefined ? '' : window.KWANJA_API;
@@ -16,18 +13,10 @@ const demoBusiness = 'Westlands Device Repair';
 const nairobiDate = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'Africa/Nairobi', year: 'numeric', month: '2-digit', day: '2-digit',
 });
-let dateFormat;
-let pickerDateFormat;
-let pickerMonthFormat;
-function updateDateFormats() {
-  const locale = language.code === 'sw' ? 'sw-KE' : 'en-KE';
-  dateFormat = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short' });
-  pickerDateFormat = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', year: 'numeric' });
-  pickerMonthFormat = new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' });
-}
-updateDateFormats();
+const dateFormat = new Intl.DateTimeFormat('en-KE', { day: 'numeric', month: 'short' });
+const pickerDateFormat = new Intl.DateTimeFormat('en-KE', { day: 'numeric', month: 'short', year: 'numeric' });
+const pickerMonthFormat = new Intl.DateTimeFormat('en-KE', { month: 'long', year: 'numeric' });
 const weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-const swahiliWeekdays = ['Jtt', 'Jnn', 'Jtn', 'Alh', 'Ijm', 'Jms', 'Jpl'];
 const numberFormat = new Intl.NumberFormat('en-KE');
 const decimalFormat = new Intl.NumberFormat('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const directions = { receivable: 'Owed to you', payable: 'You owe' };
@@ -70,13 +59,24 @@ const outstanding = (entry) => entry.cents - paidTotal(entry);
 const isOverdue = (entry) => Boolean(entry.due && entry.due < localDate() && outstanding(entry) > 0);
 const followUpDay = (entry) => entry.promised_on || entry.due || entry.pickup_on || '';
 const plural = (count, singular, pluralForm = `${singular}s`) => {
-  const noun = t(count === 1 ? singular : pluralForm);
-  return language.code === 'sw' ? `${noun} ${count}` : `${count} ${noun}`;
+  return `${count} ${count === 1 ? singular : pluralForm}`;
 };
 const empty = (message) => html`<p class="empty">${t(message)}</p>`;
-const emptyLedger = () => html`<div class="empty-state"><span class="coin" aria-hidden="true">${icon('ledger')}</span><strong>Your ledger is empty</strong>
-  <p>Record who owes you, and who you owe. Reminders and payments come next.</p>
-  <button class="button primary" type="button" data-action="new">Add your first debt</button></div>`;
+// The first screens of a new shop: a picture of what will be here, then the ways to start.
+const startRow = (action, mark, title, hint, extra = '') => html`<button class="start-row" type="button" data-action="${action}"${extra}><span class="start-icon" aria-hidden="true">${icon(mark)}</span>
+  <span class="start-copy"><b>${t(title)}</b><small>${t(hint)}</small></span>${icon('chevron')}</button>`;
+const startPanel = (art, title, text) => html`<div class="start">
+  <div class="start-hero"><div class="start-art" aria-hidden="true">${art}</div><strong>${t(title)}</strong><p>${t(text)}</p></div>
+  <div class="start-rows">
+    ${startRow('new', 'in', 'A customer owes you', 'Repair balance or a device sold on credit')}
+    ${startRow('new', 'out', 'You owe a supplier', 'Parts or a stock bill', ' data-direction="payable"')}
+    ${apiMode && workshopLedger ? startRow('import', 'download', 'Import a spreadsheet', 'Bring in your records from a CSV file') : ''}
+  </div></div>`;
+const artCard = (name, tone, amount) => `<span class="art-card">${avatar(name)}<span class="art-lines"><i></i><i></i></span><b class="${tone}">${amount}</b></span>`;
+const emptyLedger = () => startPanel(artCard('Amina Mwangi', '', '+6,200') + artCard('City Parts', 'minus', '\u2212' + '18,400'),
+  'Your ledger is empty', 'Record who owes you, and who you owe. Reminders and payments come next.');
+const emptyContacts = () => startPanel(`<span class="art-faces">${['Amina Mwangi', 'Metro IT', 'City Parts', 'Brian Otieno'].map((name) => avatar(name)).join('')}</span>`,
+  'No contacts yet', 'Everyone you record a debt with appears here, with their balance and history.');
 
 function sampleRepair() {
   return {
@@ -356,6 +356,8 @@ function renderLedger() {
   const owe = rows.filter((entry) => entry.direction === 'payable').reduce((sum, entry) => sum + outstanding(entry), 0);
   const visible = !document.documentElement.classList.contains('hide-amounts');
   byId('ledger-sub').textContent = [query ? plural(rows.length, 'match', 'matches') : plural(rows.length, 'entry', 'entries'), visible && owedTo ? t('{amount} owed to you', { amount: money(owedTo) }) : '', visible && owe ? t('{amount} you owe', { amount: money(owe) }) : ''].filter(Boolean).join(' · ');
+  // With nothing recorded there is nothing to search, filter or export.
+  ['ledger-sub', 'ledger-search', 'filters', 'ledger-tools'].forEach((id) => { byId(id).hidden = !entries.length; });
   const list = byId('ledger-list');
   list.innerHTML = rows.length ? html`<div class="search-results">${rows.map((entry) => entryRow(entry)).join('')}</div>` : (entries.length
     ? empty(query ? (filter === 'all' ? 'No entries match your search.' : 'No matches in this filter. Choose All to search the full ledger.') : 'No entries in this view.')
@@ -370,6 +372,7 @@ function renderContacts() {
     groups.get(name).push(entry);
   }
   byId('contacts-sub').textContent = plural(groups.size, 'contact');
+  byId('contacts-sub').hidden = !groups.size;
   byId('contacts-list').innerHTML = [...groups.values()]
     .sort((a, b) => a[0].contact.localeCompare(b[0].contact))
     .map((contactEntries) => {
@@ -382,7 +385,7 @@ function renderContacts() {
         <strong class="cg-net ${tone}">${amount}</strong></header>
         ${contactEntries.map((entry) => entryRow(entry, true)).join('')}</section>`;
     })
-    .join('') || empty('Add a debt to add your first contact.');
+    .join('') || emptyContacts();
 }
 
 function render() {
@@ -505,7 +508,7 @@ function renderCalendar(picker, date, focusDay = false) {
     <button type="button" data-month="1" aria-label="Next month"${year === 9999 && month === 11 ? ' disabled' : ''}><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></button>
   </div>
   <div class="date-days">
-    ${weekdays.map((day, index) => html`<abbr title="${t(day)}">${language.code === 'sw' ? swahiliWeekdays[index] : day.slice(0, 2)}</abbr>`).join('')}
+    ${weekdays.map((day, index) => html`<abbr title="${t(day)}">${day.slice(0, 2)}</abbr>`).join('')}
     ${'<span aria-hidden="true"></span>'.repeat(offset)}
     ${Array.from({ length: last.getDate() }, (_, index) => {
       const day = new Date(first);
@@ -651,11 +654,6 @@ function showSms() {
 
 function reminderMessage(entry, business) {
   const date = entry.promised_on || entry.due;
-  if (language.code === 'sw') {
-    const job = entry.job_reference ? ` ya ${entry.kind === 'repair' ? 'ukarabati' : 'kazi'} ${entry.job_reference}` : '';
-    const due = date ? ` Tarehe ${date < localDate() ? 'ya mwisho ya malipo ilikuwa' : 'ya mwisho ya malipo ni'} ${displayDate(date)}.` : '';
-    return `Habari ${entry.contact}, salio lako${job} kwa ${business} ni ${money(outstanding(entry))}.${due} Tafadhali tujulishe lini unaweza kulipa. Asante!`;
-  }
   const job = entry.job_reference ? ` for ${entry.kind === 'repair' ? 'repair ' : ''}${entry.job_reference}` : '';
   const due = date ? ` Payment ${date < localDate() ? 'was' : 'is'} due ${displayDate(date)}.` : '';
   return `Hi ${entry.contact}, your balance${job} with ${business} is ${money(outstanding(entry))}.${due} Please let us know when you can pay. Thank you!`;
@@ -988,7 +986,14 @@ async function copyReminder() {
 }
 
 const clickActions = {
-  new: () => showNew(),
+  new: (button) => {
+    showNew();
+    if (button?.dataset.direction !== 'payable') return;
+    const radio = dialog.querySelector('[name="direction"][value="payable"]');
+    if (!radio) return;
+    radio.checked = true;
+    radio.dispatchEvent(new Event('change', { bubbles: true }));
+  },
   'pick-payment': () => {
     if (!apiReady) return;
     const open = sortedEntries().filter((entry) => outstanding(entry) > 0);
@@ -1761,22 +1766,6 @@ try {
 } catch { /* storage unavailable */ }
 renderPrivacy();
 
-document.querySelectorAll('[data-language]').forEach((select) => {
-  select.addEventListener('change', () => {
-    language.change(select.value);
-    updateDateFormats();
-    renderPrivacy();
-    render();
-    renderRepairDemo();
-    updateEmailScreen(true);
-    byId('auth-code-heading').textContent = t(challenge?.secondFactor ? 'Verify this sign-in' : 'Check your email');
-    renderResend();
-    welcome.querySelectorAll('.form-error[data-message]').forEach((message) => {
-      message.textContent = t(message.dataset.message);
-    });
-  });
-});
-
 document.querySelector('.skip-link').addEventListener('click', (event) => {
   event.preventDefault();
   const target = welcome.hidden ? byId('main') : byId('public-main');
@@ -1866,7 +1855,7 @@ if (pwaEnabled && navigator.onLine && !byId('settings-view') && launchUrl.search
     const id = `dd${++uid}`;
     const labelText = select.closest('label')?.querySelector(':scope > span')?.textContent?.trim() || select.getAttribute('aria-label') || '';
     const root = document.createElement('div');
-    root.className = `dd${select.classList.contains('language-choice') ? ' dd-compact' : ''}`;
+    root.className = 'dd';
     select.before(root);
     root.append(select);
     select.classList.add('dd-native');
@@ -1979,7 +1968,6 @@ if (pwaEnabled && navigator.onLine && !byId('settings-view') && launchUrl.search
       }
     });
     select.addEventListener('change', sync);
-    select.addEventListener('kwanja:sync', sync);
   }
 
   function enhanceSuggestions(input) {

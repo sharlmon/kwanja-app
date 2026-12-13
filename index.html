@@ -12,11 +12,10 @@
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <link rel="stylesheet" href="ledger.3685727a835d88b3.css">
+  <link rel="stylesheet" href="ledger.7fe1313e7c3e23ce.css">
   <link rel="stylesheet" href="public.1f72534e42c4298a.css">
   <script src="config.e29e0d7d06cd27e2.js"></script>
-  <script src="language.af4decab24837009.js" defer></script>
-  <script src="ledger.94de23005c89fb46.js" defer></script>
+  <script src="ledger.eb6e0f316ef0d2a3.js" defer></script>
 </head>
 <body class="is-welcome">
   <svg xmlns="http://www.w3.org/2000/svg" class="icon-library" aria-hidden="true">
@@ -97,8 +96,13 @@
       </div>
 
       <section id="ledger-view" aria-label="Ledger entries" hidden>
-        <h1 class="view-title">Ledger</h1>
-        <p class="view-sub" id="ledger-sub" role="status"></p>
+        <div class="ledger-head">
+          <div><h1 class="view-title">Ledger</h1><p class="view-sub" id="ledger-sub" role="status"></p></div>
+          <div class="ledger-tools" id="ledger-tools" aria-label="Ledger files" role="group">
+            <button class="mini" type="button" data-action="import" id="import-entry" hidden>Import CSV</button>
+            <button class="mini" type="button" data-action="export">Export CSV</button>
+          </div>
+        </div>
         <form id="ledger-search" role="search">
           <label class="search"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><input id="search" type="search" placeholder="Name, phone, or reference" aria-label="Search ledger by name, phone, or reference" autocomplete="off"></label>
         </form>
@@ -109,19 +113,12 @@
           <a href="#ledger/paid" data-filter="paid">Settled</a>
           <a href="#ledger/followup" data-filter="followup" id="follow-filter" hidden>Follow-up due</a>
         </div>
-        <div class="ledger-tools" aria-label="Ledger files" role="group">
-          <button class="mini" type="button" data-action="import" id="import-entry" hidden>Import CSV</button>
-          <button class="mini" type="button" data-action="export">Export CSV</button>
-        </div>
         <div id="ledger-list" class="cards"></div>
       </section>
 
       <section id="contacts-view" aria-label="Contacts" hidden><h1 class="view-title">Contacts</h1><p class="view-sub" id="contacts-sub"></p><div id="contacts-list"></div></section>
       <section id="settings-view" aria-labelledby="settings-title" hidden>
         <h1 class="view-title" id="settings-title">Settings</h1>
-        <div class="contact-group settings-card"><h2>Language</h2>
-          <select class="language-choice" data-language aria-label="Language"><option value="en" lang="en">English</option><option value="sw" lang="sw">Kiswahili</option></select>
-        </div>
         <div class="contact-group settings-card"><h2>Display</h2>
           <button class="button" type="button" data-action="privacy" aria-pressed="false">Hide amounts</button>
         </div>
@@ -161,7 +158,6 @@
             <div class="hero-actions"><a class="pill primary large" href="#signup">Create account</a><a class="pill light large" href="#repair-demo">Try a repair demo</a></div>
             <button class="public-demo link" type="button" data-action="skip" hidden>Explore the demo ledger</button>
             <div class="hero-extras">
-              <select class="language-choice" data-language aria-label="Language"><option value="en" lang="en">English</option><option value="sw" lang="sw">Kiswahili</option></select>
               <button class="pill light public-install" type="button" data-action="install-app" hidden><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Install Kwanja</button>
             </div>
           </div>
@@ -244,7 +240,6 @@
       <div class="auth-content">
         <div class="auth-top">
           <a class="auth-back" href="#home"><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg>Back to Kwanja</a>
-          <select class="language-choice" data-language aria-label="Language"><option value="en" lang="en">English</option><option value="sw" lang="sw">Kiswahili</option></select>
         </div>
         <div class="auth-card">
           <div class="w-step" data-step="email" hidden>
