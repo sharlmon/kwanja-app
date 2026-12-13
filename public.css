@@ -24,7 +24,7 @@ body.is-welcome .shell { display: none; }
 .w-sub b { color: var(--ink); }
 .code-input { font-size: 1.6rem !important; font-weight: 700; letter-spacing: .4em; text-align: center; font-variant-numeric: tabular-nums; }
 .code-input::placeholder { color: rgba(13, 13, 14, .22); }
-.welcome[data-mode="clerk"] .demo-only, .welcome[data-mode="pending"] .demo-only, .welcome[data-mode="unavailable"] .demo-only { display: none; }
+.welcome[data-mode="clerk"] .demo-only, .welcome[data-mode="own"] .demo-only, .welcome[data-mode="pending"] .demo-only, .welcome[data-mode="unavailable"] .demo-only { display: none; }
 @keyframes bob { 50% { transform: translateY(-7px) rotate(-5deg); } }
 @media (max-width: 860px) {
 }
@@ -392,6 +392,7 @@ html { scroll-padding-block: calc(80px + env(safe-area-inset-top)) calc(96px + e
 .field-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0 12px; }
 .field-head label { padding-left: 4px; font-size: .8rem; font-weight: 600; color: var(--ink2); }
 .field-head .link { min-height: 32px; font-size: .84rem; }
+.field-head small { font-size: .78rem; color: var(--ink2); }
 .password-box { position: relative; }
 .password-box input { padding-right: 76px !important; }
 .password-box button { position: absolute; top: 50%; right: 8px; min-width: 56px; min-height: 44px; transform: translateY(-50%); border: 0; border-radius: 12px; background: none; color: var(--ink2); font: inherit; font-size: .84rem; font-weight: 700; cursor: pointer; }

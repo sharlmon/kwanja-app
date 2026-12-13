@@ -29,10 +29,10 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <link rel="stylesheet" href="ledger.1fdc764ef4b54d8b.css">
-  <link rel="stylesheet" href="public.ce3da550fe9fe148.css">
+  <link rel="stylesheet" href="public.b08051a29a093261.css">
   <script src="boot.f7afd6687d054190.js"></script>
   <script src="config.e29e0d7d06cd27e2.js"></script>
-  <script src="ledger.0b22d8032ed98ee4.js" defer></script>
+  <script src="ledger.ad4e7ad58c573d68.js" defer></script>
 </head>
 <body class="is-welcome">
   <div class="splash" role="status"><img src="logo/kwanja-mark.svg" alt="" width="56" height="56"><span class="spinner" aria-hidden="true"></span><span class="sr-only">Loading Kwanja</span></div>
@@ -551,6 +551,7 @@
                 <div class="otp-slots" id="otp-slots" aria-hidden="true"></div>
                 <input id="otp-input" class="otp-input" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" enterkeyhint="done" pattern="[0-9]{6}" required aria-label="Verification code, six digits">
               </div>
+              <div class="field" id="new-password-field" hidden><div class="field-head"><label for="new-password">Choose a password</label><small>At least 10 characters</small></div><div class="password-box"><input id="new-password" name="password" type="password" autocomplete="new-password" minlength="10" maxlength="200" disabled><button type="button" data-action="toggle-new-password" aria-controls="new-password" aria-pressed="false">Show</button></div></div>
               <p class="form-error" role="alert" hidden></p>
               <button class="pill primary large block" type="submit">Verify code</button>
             </form>

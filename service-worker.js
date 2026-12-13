@@ -2,10 +2,10 @@
 
 // The Pages build fills in the exact URLs shipped with this release.
 const cachePrefix = `kwanja-shell:${self.registration.scope}:`;
-const cacheName = cachePrefix + 'a5179b0e79fe23b4';
-const shellUrls = new Set(["apple-touch-icon.png", "boot.f7afd6687d054190.js", "brands/about-shop.jpg", "brands/mpesa.svg", "config.e29e0d7d06cd27e2.js", "fonts/dm-sans-latin.woff2", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "index.e9df50649a942d5f.html", "ledger.0b22d8032ed98ee4.js", "ledger.1fdc764ef4b54d8b.css", "logo/kwanja-lockup-mono-black.svg", "logo/kwanja-lockup-mono-white.svg", "logo/kwanja-lockup-reverse.svg", "logo/kwanja-lockup.svg", "logo/kwanja-mark.svg", "logo/kwanja-symbol.svg", "logo/kwanja-wordmark-mono.svg", "logo/kwanja-wordmark.svg", "manifest.webmanifest", "og-image.png", "public.ce3da550fe9fe148.css"].map((path) => new URL(path, self.registration.scope).href));
+const cacheName = cachePrefix + '9a8d2ee438089cec';
+const shellUrls = new Set(["apple-touch-icon.png", "boot.f7afd6687d054190.js", "brands/about-shop.jpg", "brands/mpesa.svg", "config.e29e0d7d06cd27e2.js", "fonts/dm-sans-latin.woff2", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "index.45904258a08e8852.html", "ledger.1fdc764ef4b54d8b.css", "ledger.ad4e7ad58c573d68.js", "logo/kwanja-lockup-mono-black.svg", "logo/kwanja-lockup-mono-white.svg", "logo/kwanja-lockup-reverse.svg", "logo/kwanja-lockup.svg", "logo/kwanja-mark.svg", "logo/kwanja-symbol.svg", "logo/kwanja-wordmark-mono.svg", "logo/kwanja-wordmark.svg", "manifest.webmanifest", "og-image.png", "public.b08051a29a093261.css"].map((path) => new URL(path, self.registration.scope).href));
 const indexUrl = new URL('index.html', self.registration.scope).href;
-const offlineIndex = new URL('index.e9df50649a942d5f.html', self.registration.scope).href;
+const offlineIndex = new URL('index.45904258a08e8852.html', self.registration.scope).href;
 
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {

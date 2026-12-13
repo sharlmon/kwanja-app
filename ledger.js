@@ -141,8 +141,16 @@ function saveLedger(nextEntries, message) {
 
 let clerk = null;
 let authMode = apiMode ? 'pending' : 'offline';
+// Kwanja's own sign-in (the server's /api/auth). Clerk's code goes once every shop has moved.
+let ownUser = null;
+const realAccount = () => authMode === 'clerk' || authMode === 'own';
+const hasSession = () => (authMode === 'own' ? !!ownUser : authMode === 'clerk' && !!clerk?.session);
+const signedInId = () => (authMode === 'own' ? ownUser?.email : clerk?.user?.id);
+const signedInEmail = () => (authMode === 'own' ? ownUser?.email : clerk?.user?.primaryEmailAddress?.emailAddress) || '';
 
 async function authHeaders() {
+  // Says whose books this tab shows, so the server can refuse if another tab logged in as someone else.
+  if (authMode === 'own') return ownUser ? { 'X-Kwanja-Account': ownUser.email } : {};
   if (!clerk?.session) return {};
   const token = await clerk.session.getToken();
   return token ? { Authorization: `Bearer ${token}` } : {};
@@ -152,12 +160,19 @@ const rateMessage = 'Too many requests. Please wait a minute and try again.';
 
 async function api(path, options = {}) {
   if (!navigator.onLine) throw new Error('You’re offline. Reconnect and try again.');
-  const response = await fetch(`${apiBase}/api${path}`, { ...options, headers: { ...options.headers, ...(await authHeaders()) }, cache: 'no-store' });
-  if (response.status === 401 && authMode === 'clerk') {
+  // The session cookie travels only with our own sign-in; Clerk sends a header instead.
+  const credentials = authMode === 'own' ? 'include' : 'same-origin';
+  const response = await fetch(`${apiBase}/api${path}`, { ...options, credentials, headers: { ...options.headers, ...(await authHeaders()) }, cache: 'no-store' });
+  if (response.status === 401 && hasSession() && !path.startsWith('/auth/')) {
     await leaveSession({ expired: true });
     throw new Error('Your session has ended. Sign in again.');
   }
-  if (response.status === 429) throw new Error(rateMessage);
+  if (response.status === 412) {
+    location.reload();
+    throw new Error('Another account is logged in on this browser.');
+  }
+  // Sign-in limits explain themselves; the general one does not need to.
+  if (response.status === 429 && !path.startsWith('/auth/')) throw new Error(rateMessage);
   if (response.status === 413) throw new Error('The selected file is too large.');
   if (!response.ok) {
     const body = await response.json().catch(() => ({}));
@@ -592,8 +607,8 @@ function render() {
     else link.removeAttribute('aria-current');
     if (link.dataset.nav === 'history' || link.dataset.nav === 'insights') link.hidden = !financeReady;
   });
-  byId('account').hidden = authMode !== 'clerk' || !clerk?.user;
-  byId('account-email').textContent = byId('account').hidden ? t('Demo workspace') : clerk.user.primaryEmailAddress?.emailAddress || '';
+  byId('account').hidden = !hasSession();
+  byId('account-email').textContent = byId('account').hidden ? t('Demo workspace') : signedInEmail();
   byId('settings-shop').textContent = businessName || 'Kwanja';
   byId('settings-initials').textContent = (businessName || 'Kwanja').trim().split(/\s+/).slice(0, 2).map((word) => [...word][0]).join('').toUpperCase();
   byId('settings-import').hidden = !apiMode || !workshopLedger;
@@ -601,7 +616,7 @@ function render() {
   byId('follow-filter').hidden = !workshopLedger;
   byId('closing-date').max = byId('history-start').max = byId('history-end').max = localDate();
   byId('page-title').textContent = t(pageTitles[page]);
-  byId('page-context').textContent = page === 'overview' && authMode !== 'clerk' ? `${businessName} · ${t('Demo workspace')}` : businessName;
+  byId('page-context').textContent = page === 'overview' && !realAccount() ? `${businessName} · ${t('Demo workspace')}` : businessName;
   if (page === 'overview') renderOverview();
   const dayOn = financeReady && apiReady;
   byId('day').hidden = !dayOn;
@@ -650,12 +665,12 @@ function walkthroughSteps() {
 const seenWalkthroughs = new Set();
 
 function walkthroughKey() {
-  if (authMode === 'clerk') return clerk?.user?.id ? `kwanja-walkthrough:${clerk.user.id}` : '';
+  if (realAccount()) return signedInId() ? `kwanja-walkthrough:${signedInId()}` : '';
   return 'kwanja-walkthrough:demo';
 }
 
 function offerWalkthrough() {
-  if (dialog.open || !welcome.hidden || (authMode === 'clerk' && entries.length)) return;
+  if (dialog.open || !welcome.hidden || (realAccount() && entries.length)) return;
   const key = walkthroughKey();
   if (!key || seenWalkthroughs.has(key)) return;
   try { if (localStorage.getItem(key)) return; } catch { /* storage unavailable */ }
@@ -1297,7 +1312,7 @@ function showShopMenu() {
   };
   const group = (title, items) => (items.some(Boolean) ? `<h3>${title}</h3><div>${items.filter(Boolean).join('')}</div>` : '');
   const canImport = apiMode && workshopLedger;
-  const email = authMode === 'clerk' ? clerk?.user?.primaryEmailAddress?.emailAddress || '' : 'Demo workspace';
+  const email = realAccount() ? signedInEmail() : 'Demo workspace';
   const initials = (businessName || 'Kwanja').trim().split(/\s+/).slice(0, 2).map((word) => [...word][0]).join('').toUpperCase();
   showDialog('Menu', html`<nav class="drawer-menu" aria-label="Menu">
     <div class="drawer-who"><span aria-hidden="true">${escape(initials)}</span><p><strong>${escape(businessName || 'Kwanja')}</strong><small>${escape(email)}</small></p></div>
@@ -1311,12 +1326,12 @@ function showShopMenu() {
     ])}
     ${group('Account and tools', [
       item('wallet', 'Business profile', 'business'),
-      authMode === 'clerk' && item('lock', 'Account and security', 'account-security'),
+      realAccount() && item('lock', 'Account and security', 'account-security'),
       canImport && item('download', 'Import records', 'import'),
       item('send', 'Export records', 'export'),
       item('settings', 'Settings', '#settings'),
     ])}
-    ${group('Support', [item('play', 'Quick tour', 'walkthrough'), authMode === 'clerk' && item('signout', 'Sign out', 'signout')])}
+    ${group('Support', [item('play', 'Quick tour', 'walkthrough'), realAccount() && item('signout', 'Sign out', 'signout')])}
   </nav>`, null, 'drawer');
 }
 
@@ -1966,7 +1981,7 @@ async function discardInvoice(id) {
 // ---- What the receipts say about the business ----
 let shop = {};
 let shopLogo = null;
-const shopKey = () => `kwanja-shop:${clerk?.user?.id || 'demo'}`;
+const shopKey = () => `kwanja-shop:${signedInId() || 'demo'}`;
 const shopFields = ['tagline', 'location', 'phone', 'email', 'pay_to', 'kra_pin', 'terms', 'logo'];
 
 async function loadProfile() {
@@ -2722,6 +2737,18 @@ const clickActions = {
   remind: (button) => { activeEntry = entries.find((entry) => entry.id === button.dataset.entry); showReminder(); },
 };
 const submitActions = {
+  password: async (form, values) => {
+    form.dataset.busy = 'true';
+    try {
+      await authPost('/password', values);
+      dialog.close();
+      notify('Your password is changed.', true);
+    } catch (error) {
+      showError(form, error.message);
+    } finally {
+      delete form.dataset.busy;
+    }
+  },
   new: submitNew, payment: submitPayment, sms: submitSms, reminder: submitReminder,
   'follow-up': submitFollowUp, sale: submitSale, invoice: submitInvoice, profile: submitProfile, expense: submitExpense, 'money-sms': submitMoneySms, transfer: submitTransfer, txn: submitTxn, 'import-preview': previewImport, 'import-save': saveImport, export: exportLedger,
 };
@@ -2858,7 +2885,7 @@ function stepError(step, message) {
 }
 
 function passwordAuthEnabled() {
-  return authMode === 'clerk' && window.KWANJA_PASSWORD_AUTH === true;
+  return authMode === 'own' || (authMode === 'clerk' && window.KWANJA_PASSWORD_AUTH === true);
 }
 
 function showPassword(show) {
@@ -2892,8 +2919,9 @@ function updateEmailScreen(copyOnly = false) {
   password.required = passwordLogin;
   if (!passwordLogin) password.value = ''; // keep what was typed while sign-in loaded
   showPassword(false);
-  welcome.querySelector('[data-action="password-recovery"]').disabled = authMode !== 'clerk';
-  byId('password-options').hidden = !login || !passwords;
+  welcome.querySelector('[data-action="password-recovery"]').disabled = !realAccount();
+  // Our own sign-in has no emailed-code login: a code is only for a new account or a new password.
+  byId('password-options').hidden = !login || !passwords || authMode === 'own';
   const providers = byId('auth-providers');
   providers.hidden = authMode !== 'clerk' || !configuredProviders.length;
   providers.querySelectorAll('[data-provider]').forEach((button) => { button.hidden = !configuredProviders.includes(button.dataset.provider); });
@@ -2904,7 +2932,7 @@ function updateEmailScreen(copyOnly = false) {
 function publicRoute(focus = true) {
   const hash = location.hash;
   if (hash === '#signup' || hash === '#login') {
-    if (authMode === 'clerk' && clerk?.session) return afterSignIn();
+    if (hasSession()) return afterSignIn();
     authIntent = hash === '#login' ? 'login' : 'signup';
     loginMethod = 'password';
     challenge = null;
@@ -3013,17 +3041,25 @@ async function bootApi() {
       if (isWorkspaceRoute()) return finishDemo();
       return publicRoute(false);
     }
-    if (config.auth !== 'clerk') throw new Error('Sign-in is not configured.');
-    await startClerk(config.clerk_publishable_key);
-    authMode = 'clerk';
-    configuredProviders = Array.isArray(config.social_providers) ? config.social_providers : [];
+    if (config.auth === 'own') {
+      const response = await fetch(`${apiBase}/api/auth/session`, { credentials: 'include', cache: 'no-store' });
+      if (!response.ok && response.status !== 401) throw new Error('Sign-in could not load.');
+      ownUser = response.ok ? await response.json() : null;
+      authMode = 'own';
+    } else {
+      if (config.auth !== 'clerk') throw new Error('Sign-in is not configured.');
+      await startClerk(config.clerk_publishable_key);
+      authMode = 'clerk';
+      configuredProviders = Array.isArray(config.social_providers) ? config.social_providers : [];
+    }
   } catch {
     authMode = 'unavailable';
     return publicRoute(false);
   }
   if (oauthCallback) return completeOAuth();
-  if (!clerk.user) keepSetting('kwanja-signed-in', '');
-  if (clerk.user && !publicHashes.has(location.hash)) return afterSignIn();
+  if (!hasSession()) keepSetting('kwanja-signed-in', '');
+  if (hasSession() && !publicHashes.has(location.hash)) return afterSignIn();
+  if (readSetting('kwanja-expired')) { keepSetting('kwanja-expired', ''); notify('Your session has ended. Log in again.'); }
   return publicRoute(false);
 }
 
@@ -3036,7 +3072,7 @@ async function afterSignIn() {
     hideWelcome();
     await loadApiLedger();
   } catch (error) {
-    if (authMode !== 'clerk' || !clerk?.session) return;
+    if (!hasSession()) return;
     hideWelcome();
     status.hidden = false;
     status.innerHTML = html`<span>${escape(t(error.message))}</span> <button class="button" type="button" data-action="retry-auth">Try again</button>`;
@@ -3046,6 +3082,19 @@ async function afterSignIn() {
 async function leaveSession({ expired = false } = {}) {
   keepSetting('kwanja-signed-in', '');
   const destination = signOutUrl().href;
+  if (authMode === 'own') {
+    try {
+      await api('/auth/logout', { method: 'POST' });
+    } catch {
+      if (!expired) { notify('Could not sign out. Check your connection and try again.'); return; }
+    }
+    ownUser = null;
+    if (expired) keepSetting('kwanja-expired', '1');
+    // A fresh page, so nothing of this shop stays in memory for the next person.
+    history.replaceState(null, '', destination);
+    location.reload();
+    return;
+  }
   try {
     await clerk?.signOut({ redirectUrl: destination });
   } catch {
@@ -3085,6 +3134,16 @@ async function continueClerkSignUp() {
   const destination = oauthUrl();
   destination.hash = '#overview';
   await clerk.redirectToSignUp({ signUpFallbackRedirectUrl: destination.href, signInFallbackRedirectUrl: destination.href });
+}
+
+const authPost = async (path, body) => {
+  const response = await api(`/auth${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  return response.status === 204 ? null : response.json();
+};
+
+async function requestOwnCode(email, purpose) {
+  const { ticket } = await authPost('/code', { email, purpose });
+  return { purpose, ticket };
 }
 
 async function beginEmail(email, intent, stillOnForm) {
@@ -3150,7 +3209,9 @@ function otpChanged() {
   if (clean !== input.value) input.value = clean;
   renderOtpSlots();
   clearTimeout(otpTimer);
-  if (clean.length === 6) {
+  if (clean.length === 6 && authMode === 'own') {
+    byId('new-password').focus();
+  } else if (clean.length === 6) {
     otpTimer = setTimeout(() => {
       if (!verifying && !resending && codeStepActive() && input.value.length === 6) input.form.requestSubmit();
     }, 150);
@@ -3181,12 +3242,34 @@ welcome.addEventListener('focusin', (event) => { if (event.target.id === 'otp-in
 welcome.addEventListener('click', (event) => { if (event.target.id === 'otp-input') event.target.setSelectionRange(6, 6); });
 welcome.addEventListener('focusout', (event) => { if (event.target.id === 'otp-input') renderOtpSlots(); });
 
+// With our own sign-in the code and the chosen password are sent together.
+function paintCodeStep() {
+  const own = authMode === 'own';
+  const reset = challenge?.purpose === 'reset';
+  const field = byId('new-password-field');
+  const input = byId('new-password');
+  field.hidden = !own;
+  field.querySelector('label').textContent = t(reset ? 'New password' : 'Choose a password');
+  input.disabled = !own;
+  input.required = own;
+  input.value = '';
+  input.type = 'password';
+  const toggle = welcome.querySelector('[data-action="toggle-new-password"]');
+  toggle.textContent = 'Show';
+  toggle.setAttribute('aria-pressed', 'false');
+  welcome.querySelector('[data-form="code"] [type="submit"]').textContent = t(!own ? 'Verify code' : reset ? 'Set password' : 'Create account');
+  byId('otp-help').textContent = t(!own ? 'Check spam or junk if the email hasn’t arrived. If you resend, use the latest code.'
+    : reset ? 'No email? Check spam. A code is only sent if that address has an account.'
+      : 'No code? Check spam. If you already have an account, choose Log in, then Forgot password.');
+}
+
 function showCodeStep(email, nextChallenge) {
   challenge = nextChallenge;
   pendingEmail = email;
   byId('otp-email').textContent = email;
-  if (byId('otp-help')) byId('otp-help').hidden = authMode !== 'clerk';
-  byId('auth-code-heading').textContent = t(challenge?.secondFactor ? 'Verify this sign-in' : 'Check your email');
+  if (byId('otp-help')) byId('otp-help').hidden = !realAccount();
+  byId('auth-code-heading').textContent = t(challenge?.purpose === 'reset' ? 'Set a new password' : challenge?.secondFactor ? 'Verify this sign-in' : 'Check your email');
+  paintCodeStep();
   stepError('code', '');
   markCodeSent();
   showStep('code');
@@ -3225,12 +3308,13 @@ function renderResend() {
 }
 
 function markCodeSent() {
-  resendUntil = authMode === 'clerk' ? Date.now() + 30000 : 0;
+  // Our server allows one code a minute to an address.
+  resendUntil = realAccount() ? Date.now() + (authMode === 'own' ? 60000 : 30000) : 0;
   renderResend();
 }
 
 async function resendCode() {
-  if (authMode !== 'clerk') { notify('Demo mode. No email is sent.'); return; }
+  if (!realAccount()) { notify('Demo mode. No email is sent.'); return; }
   if (!challenge || resending || verifying || Date.now() < resendUntil) return;
   const active = challenge;
   const stillOnCode = () => codeStepActive() && challenge === active;
@@ -3238,13 +3322,14 @@ async function resendCode() {
   renderResend();
   stepError('code', '');
   try {
-    const prepared = await sendCode(active);
+    const prepared = authMode === 'own' ? await requestOwnCode(pendingEmail, active.purpose) : await sendCode(active);
     if (!stillOnCode()) return;
     if (!active.emailAddressId && needsSignUpCheck(prepared)) {
       await continueClerkSignUp();
       return;
     }
-    if (prepared) active.resource = prepared;
+    if (authMode === 'own') active.ticket = prepared.ticket;
+    else if (prepared) active.resource = prepared;
     resetOtp();
     markCodeSent();
     notify('New code requested.');
@@ -3293,6 +3378,21 @@ async function activateSession(result) {
   await afterSignIn();
 }
 
+async function recoverPassword() {
+  const field = welcome.querySelector('[data-form="email"]').elements.email;
+  const email = field.value.trim();
+  if (authMode !== 'own') return openClerkSignIn(email);
+  if (!email || !field.validity.valid) { stepError('email', 'Enter your email address first.'); field.focus(); return; }
+  stepError('email', '');
+  const screen = location.hash;
+  try {
+    const next = await requestOwnCode(email, 'reset');
+    if (screen === location.hash) showCodeStep(email, next);
+  } catch (error) {
+    stepError('email', error.message);
+  }
+}
+
 async function openNewLedger() {
   hideWelcome();
   await loadApiLedger();
@@ -3300,6 +3400,16 @@ async function openNewLedger() {
 }
 
 async function managePassword() {
+  if (authMode === 'own') {
+    showDialog('Change password', html`<form class="form record" data-form="password">
+      <label class="field"><span>Current password</span><input name="current" type="password" autocomplete="current-password" maxlength="200" required></label>
+      <label class="field"><span>New password</span><input name="password" type="password" autocomplete="new-password" minlength="10" maxlength="200" required></label>
+      <p class="close-note">At least 10 characters. Other phones and computers will be logged out.</p>
+      <p class="form-error" role="alert" hidden></p>
+      <button class="button primary" type="submit">Change password</button>
+    </form>`, '[name="current"]');
+    return;
+  }
   // The menu sits above everything on the page, including the account window.
   if (dialog.open) dialog.close();
   try {
@@ -3322,7 +3432,13 @@ Object.assign(clickActions, {
     loginMethod = loginMethod === 'password' ? 'code' : 'password';
     updateEmailScreen();
   },
-  'password-recovery': () => openClerkSignIn(welcome.querySelector('[data-form="email"]').elements.email.value.trim()),
+  'password-recovery': recoverPassword,
+  'toggle-new-password': (button) => {
+    const show = byId('new-password').type === 'password';
+    byId('new-password').type = show ? 'text' : 'password';
+    button.textContent = show ? 'Hide' : 'Show';
+    button.setAttribute('aria-pressed', String(show));
+  },
   'change-email': () => {
     if (verifying || resending) return;
     challenge = null;
@@ -3359,7 +3475,15 @@ welcome.addEventListener('submit', async (event) => {
       const method = loginMethod;
       const stillOnForm = () => screen === location.hash && method === loginMethod && !form.closest('[data-step]').hidden;
       form.elements.password.value = '';
-      if (passwordAuthEnabled() && authIntent === 'login' && method === 'password') {
+      if (authMode === 'own') {
+        if (authIntent === 'login') {
+          ownUser = await authPost('/login', { email, password: values.password });
+          await afterSignIn();
+        } else {
+          const next = await requestOwnCode(email, 'signup');
+          if (stillOnForm()) showCodeStep(email, next);
+        }
+      } else if (passwordAuthEnabled() && authIntent === 'login' && method === 'password') {
         await loginWithPassword(email, values.password, stillOnForm);
       } else {
         const requestedCode = authMode === 'clerk' ? await beginEmail(email, authIntent, stillOnForm) : null;
@@ -3367,18 +3491,25 @@ welcome.addEventListener('submit', async (event) => {
       }
     } else if (step === 'code') {
       if (authMode === 'clerk') await verifyCode(values.code);
-      else await finishDemo();
+      else if (authMode === 'own') {
+        const path = challenge?.purpose === 'reset' ? '/reset' : '/signup';
+        ownUser = await authPost(path, { email: pendingEmail, ticket: challenge?.ticket, code: values.code, password: values.password });
+        byId('new-password').value = '';
+        await afterSignIn();
+      } else await finishDemo();
     } else {
       const name = values.business.trim();
       if (!name) throw new Error('Enter your business name.');
       await api('/business', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }) });
-      if (passwordAuthEnabled() && !clerk.user?.passwordEnabled) showStep('password-setup');
+      if (authMode === 'clerk' && passwordAuthEnabled() && !clerk.user?.passwordEnabled) showStep('password-setup');
       else await openNewLedger();
     }
   } catch (error) {
     if (step !== 'code' || (codeStepActive() && challenge === submittedChallenge)) {
-      stepError(step, authMessage(error));
-      if (step === 'code') resetOtp();
+      // Our server writes its sign-in messages for people; show them as they are.
+      stepError(step, authMode === 'own' ? error.message : authMessage(error));
+      // A refused password should not cost the person the code they typed.
+      if (step === 'code' && (authMode !== 'own' || /code/i.test(error.message))) resetOtp();
     }
   } finally {
     submit.disabled = false;
