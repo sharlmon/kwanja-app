@@ -418,3 +418,8 @@ html { scroll-padding-block: calc(80px + env(safe-area-inset-top)) calc(96px + e
 }
 .auth-card .otp-slots span { background: #fff; box-shadow: inset 0 0 0 1px #cfd3e0; }
 .auth-card .otp-slots span.current { box-shadow: inset 0 0 0 2px var(--ink); }
+/* About: a shop wall behind a flat navy tint. Photo by Declan Sun on Unsplash (Unsplash License). */
+.about-panel { position: relative; isolation: isolate; overflow: hidden; }
+.about-panel::before, .about-panel::after { content: ""; position: absolute; }
+.about-panel::before { z-index: -2; inset: -6px; background: url("brands/about-shop.jpg") center / cover; filter: blur(1px); }
+.about-panel::after { z-index: -1; inset: 0; background: rgb(17 26 51 / 72%); }
