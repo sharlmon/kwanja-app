@@ -447,3 +447,50 @@ html { scroll-padding-block: calc(80px + env(safe-area-inset-top)) calc(96px + e
 #features .public-steps { row-gap: 36px; }
 #features .public-steps li > span { background: #e3ecff; color: #1a3f97; }
 @media (max-width: 760px) { #features { max-width: 580px; } #features .public-steps { row-gap: 22px; } }
+
+/* Sample shop tour inside the public phone frame. */
+.iphone-screen .shop-preview { background: #f6f7fb; font-size: 15px; line-height: 1.35; }
+.shop-preview .phone-top, .sample-debts { background: white; border: 1px solid var(--line); border-radius: 20px; padding: 10px; }
+.shop-preview .sample-line { display: flex; justify-content: space-between; align-items: center; margin: 16px 4px; }
+.sample-line span, .sample-row small { color: var(--muted); font-size: 13px; }
+.sample-wallet { padding: 20px; background: linear-gradient(135deg, var(--navy-lift), var(--navy)); border-radius: 23px; color: white; }
+.sample-wallet > b { color: var(--mint); }
+.sample-wallet > strong { display: block; font-size: 38px; letter-spacing: -.04em; }
+.sample-wallet p { color: #e2e6f6; margin: 2px 0 14px; }
+.sample-wallet div, .sample-debts { display: grid; grid-template-columns: 1fr 1fr; }
+.sample-wallet div { border-top: 1px solid #ffffff40; padding-top: 14px; }
+.sample-wallet span, .sample-debts span { font-size: 14px; }
+.sample-wallet span b, .sample-debts b { display: block; font-size: 18px; margin-top: 3px; }
+.shop-preview h3 { margin: 14px 0 10px; font-size: 18px; }
+.sample-debts { padding: 15px; margin-bottom: 10px; }
+.sample-debts span + span { border-left: 1px solid var(--line); padding-left: 16px; }
+.sample-row { display: flex; align-items: center; gap: 10px; padding: 14px 0; font-weight: 600; }
+.sample-row + .sample-row { border-top: 1px solid var(--line); }
+.sample-row small { display: block; font-weight: 400; }
+.sample-row b { margin-left: auto; }
+.sample-row .icon { width: 34px; height: 34px; padding: 7px; border-radius: 12px; background: #ddf5eb; color: #00674c; }
+.sample-row.out .icon { color: #a33021; background: #ffe8dd; }
+.sample-row.in b, .sample-debts span:first-child b { color: #007050; }
+.sample-row.out b, .sample-debts span:last-child b { color: #ae3927; }
+.shop-preview .phone-dock { max-width: none; font-size: 11px; font-weight: 600; }
+#repair-demo:not(:target) { display: none; }
+.sample-pages { min-height: 682px; }
+.sample-tip { padding: 16px; background: #e1f5ed; color: #115643; border-radius: 18px; line-height: 1.5; }
+.sample-link { display: inline-block; padding: 16px 0; font-weight: 600; text-decoration: underline; }
+.sample-wallet .sample-chart { grid-template-columns: repeat(5, 1fr); gap: 18px; height: 120px; margin: 12px 0 22px; }
+.sample-chart i { align-self: end; height: var(--bar); padding-top: 0; border-radius: 6px; background: var(--mint); font-style: normal; position: relative; }
+.shop-preview figcaption { text-align: center; font-size: 14px; color: var(--muted); padding: 8px 0 12px; margin-top: auto; }
+.iphone-screen .shop-preview .phone-dock { margin-top: 0; padding: 5px; }
+.shop-preview .phone-dock button { display: grid; place-items: center; align-content: center; gap: 2px; width: 64px; height: 62px; font-size: 13px; font-weight: 600; border: 0; border-radius: 26px; background: transparent; color: var(--ink); }
+.shop-preview .phone-dock .phone-fab { width: 60px; height: 60px; background: var(--accent-fill); }
+.shop-preview .phone-dock button[aria-pressed=true] { background: var(--ink); color: white; }
+.stage:has([data-sample=home][aria-pressed=false]) .hero-floats { display: none; }
+.sample-chart i::after { content: attr(data-day); position: absolute; top: 100%; left: 0; right: 0; text-align: center; font-size: 13px; padding-top: 3px; }
+.hero-copy .hero-play { border: 0; padding: 0; background: none; }
+#invoice-film { margin: auto; border-radius: 26px; width: min(410px, calc(100% - 24px)); padding: 12px 16px 18px; }
+#invoice-film::before { display: none; }
+#invoice-film > div { display: flex; align-items: center; justify-content: space-between; }
+#invoice-film h2 { font-size: 1.12rem; }
+#invoice-film video { display: block; background: #111a33; height: min(67dvh, 740px); width: 100%; border-radius: 16px; }
+#film-error { color: #a33021; }
+#film-summary { font-size: .9rem; color: var(--muted); margin-top: 10px; }

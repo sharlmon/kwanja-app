@@ -29,10 +29,10 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <link rel="stylesheet" href="ledger.1fdc764ef4b54d8b.css">
-  <link rel="stylesheet" href="public.2c20f389a37888c2.css">
-  <script src="boot.7fed5a5233e1ca08.js"></script>
+  <link rel="stylesheet" href="public.ce3da550fe9fe148.css">
+  <script src="boot.f7afd6687d054190.js"></script>
   <script src="config.e29e0d7d06cd27e2.js"></script>
-  <script src="ledger.9395550511496e14.js" defer></script>
+  <script src="ledger.0b22d8032ed98ee4.js" defer></script>
 </head>
 <body class="is-welcome">
   <div class="splash" role="status"><img src="logo/kwanja-mark.svg" alt="" width="56" height="56"><span class="spinner" aria-hidden="true"></span><span class="sr-only">Loading Kwanja</span></div>
@@ -274,22 +274,21 @@
   </div>
 
   <section id="welcome" class="welcome" aria-label="Kwanja website">
-    <p id="public-offline" class="public-width connection-status offline-status" role="status" hidden>You’re offline. You can explore Kwanja and try the sample repair. Reconnect to access your shop ledger.</p>
+    <p id="public-offline" class="public-width connection-status offline-status" role="status" hidden>You’re offline. You can explore the sample shop. Reconnect to access your shop ledger.</p>
     <div data-step="intro" class="public-site" id="home">
       <header class="public-header">
         <div class="public-bar">
           <a class="brand" href="#home" aria-label="Kwanja home"><img src="logo/kwanja-lockup.svg" alt="Kwanja"></a>
-          <nav class="public-nav" aria-label="About Kwanja"><a href="#how-it-works">How it works</a><a href="#about">About us</a><a href="#questions">FAQ</a></nav>
+          <nav class="public-nav" aria-label="About Kwanja"><a href="#features">Features</a><a href="#how-it-works">How it works</a><a href="#questions">FAQ</a></nav>
           <div class="public-account"><a class="public-login" href="#login">Log in</a><a class="pill primary" href="#signup">Create account</a></div>
         </div>
       </header>
       <main id="public-main" tabindex="-1">
         <section class="public-width public-hero" aria-labelledby="public-title">
           <div class="hero-copy">
-            <h1 id="public-title" tabindex="-1">Know who owes you. <mark>Get paid faster.</mark></h1>
-            <p class="lede">Record sales, expenses and debts, send receipts and invoices, and see what came in today. Made for Nairobi phone, laptop and repair shops.</p>
-            <div class="hero-actions"><a class="pill primary large" href="#signup">Start your ledger<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a><a class="hero-play" href="#repair-demo"><span aria-hidden="true"><svg class="icon"><use href="#i-play"/></svg></span>Try the demo</a></div>
-            <button class="public-demo link" type="button" data-action="skip" hidden>Explore the demo ledger</button>
+            <h1 id="public-title" tabindex="-1">Track every sale. <mark>See who owes you.</mark></h1>
+            <p class="lede">Record sales and expenses, share receipts and invoices, and check your till at closing time. Built for Nairobi’s tech and repair shops.</p>
+            <div class="hero-actions"><a class="pill primary large" href="#signup">Create account<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a><button type="button" class="hero-play" aria-haspopup="dialog" aria-controls="invoice-film"><span aria-hidden="true"><svg class="icon"><use href="#i-play"/></svg></span>Watch an invoice print</button></div>
           </div>
           <div class="stage">
           <ul class="hero-floats" aria-hidden="true">
@@ -301,23 +300,78 @@
             <div class="iphone">
               <div class="iphone-screen">
                 <span class="iphone-island" aria-hidden="true"></span>
-                <figure class="phone" aria-label="Example ledger showing customer and supplier balances">
-            <div class="phone-top"><img src="logo/kwanja-mark.svg" alt=""><span>Westlands Device Repair</span><span class="chip">Sample ledger</span></div>
-            <div class="balance-card">
-            <div class="hero-balance">
-              <span class="hero-label">Owed to you</span>
-              <strong class="wallet-value"><small>KES</small><span>31,600</span></strong>
-            </div>
-              <div class="balance-progress"><span class="balance-bar" aria-hidden="true"><i style="width:6%"></i></span><p class="balance-collected"><b>KES 2,000</b> collected of <b>KES 33,600</b></p></div>
-              <p class="hero-chips"><span class="hero-chip">2 open debts</span><span class="hero-chip wallet-overdue">KES 6,200 overdue</span></p>
-            </div>
-            <div class="phone-tiles" aria-hidden="true"><span><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg><span>Add debt</span></span><span><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg><span>Payment</span></span><span><svg class="icon" aria-hidden="true"><use href="#i-send"/></svg><span>Remind</span></span></div>
-            <div class="entry-row" data-direction="receivable"><span class="row-face"><span class="contact-avatar avatar-0" aria-hidden="true">AM</span><span class="row-badge receivable" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="#i-in"/></svg></span></span><span class="row-main"><small>Laptop screen replacement · deposit paid</small><strong>Amina Mwangi</strong></span><span class="row-side"><strong class="row-amount">+KES 6,200</strong><small class="late">Overdue</small></span></div>
-            <div class="entry-row" data-direction="receivable"><span class="row-face"><span class="contact-avatar avatar-3" aria-hidden="true">MI</span><span class="row-badge receivable" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="#i-in"/></svg></span></span><span class="row-main"><small>Refurbished laptop sale on credit</small><strong>Metro IT Services</strong></span><span class="row-side"><strong class="row-amount">+KES 25,400</strong><small class="">Due 20 Dec</small></span></div>
-            <div class="entry-row" data-direction="payable"><span class="row-face"><span class="contact-avatar avatar-1" aria-hidden="true">CP</span><span class="row-badge payable" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="#i-out"/></svg></span></span><span class="row-main"><small>Replacement screens</small><strong>City Parts Supply</strong></span><span class="row-side"><strong class="row-amount">&minus;KES 18,400</strong><small class="">Due 17 Dec</small></span></div>
-            <div class="banner phone-nudge"><div class="banner-copy"><strong>2 balances to follow up</strong><p>Start with Amina Mwangi.</p></div><span class="coin" aria-hidden="true"><svg class="icon"><use href="#i-whatsapp"/></svg></span></div>
-            <div class="phone-dock" aria-hidden="true"><span><svg class="icon" aria-hidden="true"><use href="#i-home"/></svg></span><span><svg class="icon" aria-hidden="true"><use href="#i-ledger"/></svg></span><span class="phone-fab"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></span><span><svg class="icon" aria-hidden="true"><use href="#i-people"/></svg></span><span><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg></span></div>
-          </figure>
+                <figure class="phone shop-preview" aria-label="Explore a sample shop in Kenyan shillings">
+                  <div class="phone-top"><img src="logo/kwanja-mark.svg" alt="">Westlands Device Repair</div>
+                  <div class="sample-pages" aria-live="polite">
+                    <div data-sample-page="home">
+                      <div class="sample-line"><b>Today</b><span>Sample shop</span></div>
+                      <div class="sample-wallet">
+                        <b>Money received</b>
+                        <strong>KES 12,000</strong>
+                        <p>M-Pesa 9,000 · Cash 3,000</p>
+                        <div><span>Sales<b>KES 10,000</b></span><span>Spent<b>KES 1,500</b></span></div>
+                      </div>
+                      <div class="sample-line">Net cash flow <b>+KES 10,500</b></div>
+                      <h3>Outstanding balances</h3>
+                      <div class="sample-debts"><span>Owed to you<b>KES 31,600</b></span><span>You owe<b>KES 18,400</b></span></div>
+                      <h3>Recent activity</h3>
+                      <div class="sample-row in"><svg class="icon" aria-hidden="true"><use href="#i-in"/></svg><span>Laptop repair<small>Deposit · M-Pesa</small></span><b>+KES 2,000</b></div>
+                      <div class="sample-row out"><svg class="icon" aria-hidden="true"><use href="#i-out"/></svg><span>Screen delivery<small>Expense · Cash</small></span><b>−KES 1,500</b></div>
+                      <div class="sample-row in"><svg class="icon" aria-hidden="true"><use href="#i-in"/></svg><span>Phone sale<small>M-Pesa and cash</small></span><b>+KES 10,000</b></div>
+                    </div>
+                    <div data-sample-page="activity" hidden>
+                      <h3>Activity today</h3>
+                      <div class="sample-row in"><svg class="icon" aria-hidden="true"><use href="#i-in"/></svg><span>Laptop repair<small>Deposit · M-Pesa</small></span><b>+KES 2,000</b></div>
+                      <div class="sample-row out"><svg class="icon" aria-hidden="true"><use href="#i-out"/></svg><span>Screen delivery<small>Expense · Cash</small></span><b>−KES 1,500</b></div>
+                      <div class="sample-row in"><svg class="icon" aria-hidden="true"><use href="#i-in"/></svg><span>Phone sale<small>Mixed payment</small></span><b>+KES 10,000</b></div>
+                      <h3>How the phone was paid for</h3>
+                      <div class="sample-row wallet"><svg class="icon" aria-hidden="true"><use href="#i-wallet"/></svg><span>M-Pesa<small>Confirmation SMS</small></span><b>KES 7,000</b></div>
+                      <div class="sample-row wallet"><svg class="icon" aria-hidden="true"><use href="#i-wallet"/></svg><span>Cash<small>Paid at the counter</small></span><b>KES 3,000</b></div>
+                      <p class="sample-tip">One sale, two ways to pay. Find it later by customer name or M-Pesa code.</p>
+                    </div>
+                    <div data-sample-page="record" hidden>
+                      <h3>What you can record</h3>
+                      <div class="sample-row plus"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg><span>Sale<small>Paid in full, in part or on credit</small></span><b></b></div>
+                      <div class="sample-row out"><svg class="icon" aria-hidden="true"><use href="#i-out"/></svg><span>Expense<small>Stock, deliveries and shop costs</small></span><b></b></div>
+                      <div class="sample-row in"><svg class="icon" aria-hidden="true"><use href="#i-in"/></svg><span>Debt payment<small>Reduce an existing balance</small></span><b></b></div>
+                      <div class="sample-row files"><svg class="icon" aria-hidden="true"><use href="#i-files"/></svg><span>Invoice<small>Bill a customer for work or goods</small></span><b></b></div>
+                      <div class="sample-row phone"><svg class="icon" aria-hidden="true"><use href="#i-phone"/></svg><span>M-Pesa SMS<small>Review the amount and receipt code</small></span><b></b></div>
+                      <div class="sample-row ledger"><svg class="icon" aria-hidden="true"><use href="#i-ledger"/></svg><span>Existing debt<small>Customer balances and supplier bills</small></span><b></b></div>
+                      <div class="sample-row repeat"><svg class="icon" aria-hidden="true"><use href="#i-repeat"/></svg><span>Transfer<small>Move money between cash, bank and M-Pesa</small></span><b></b></div>
+                    </div>
+                    <div data-sample-page="debts" hidden>
+                      <h3>Owed to you</h3>
+                      <div class="sample-row in"><svg class="icon" aria-hidden="true"><use href="#i-in"/></svg><span>Amina Mwangi<small>Laptop repair</small></span><b>KES 6,200</b></div>
+                      <div class="sample-row in"><svg class="icon" aria-hidden="true"><use href="#i-in"/></svg><span>Metro IT Services<small>Laptop on credit</small></span><b>KES 25,400</b></div>
+                      <h3>You owe</h3>
+                      <div class="sample-row out"><svg class="icon" aria-hidden="true"><use href="#i-out"/></svg><span>City Parts Supply<small>Replacement screens</small></span><b>KES 18,400</b></div>
+                      <h3>Follow up with Amina</h3>
+                      <p class="sample-tip">Amina paid a KES 2,000 deposit on a KES 8,200 repair. Review a WhatsApp reminder before you send it.</p>
+                      <a class="sample-link" href="#repair-demo">Try recording a payment →</a>
+                    </div>
+                    <div data-sample-page="insights" hidden>
+                      <h3>Insights this week</h3>
+                      <div class="sample-wallet"><b>Money received</b><strong>KES 36,000</strong>
+                        <div class="sample-chart" role="img" aria-label="Monday to Friday, with the most money received on Friday">
+                          <i data-day="Mon" style="--bar:50%"></i><i data-day="Tue" style="--bar:25%"></i><i data-day="Wed" style="--bar:75%"></i><i data-day="Thu" style="--bar:50%"></i><i data-day="Fri" style="--bar:100%"></i>
+                        </div>
+                      </div>
+                      <h3>Today’s cash count</h3>
+                      <div class="sample-row wallet"><svg class="icon" aria-hidden="true"><use href="#i-wallet"/></svg><span>Opening cash<small>Start of day</small></span><b>KES 1,000</b></div>
+                      <div class="sample-row in"><svg class="icon" aria-hidden="true"><use href="#i-in"/></svg><span>Cash received<small>Phone sale</small></span><b>+KES 3,000</b></div>
+                      <div class="sample-row out"><svg class="icon" aria-hidden="true"><use href="#i-out"/></svg><span>Cash spent<small>Screen delivery</small></span><b>−KES 1,500</b></div>
+                      <p class="sample-tip">At closing time, expect KES 2,500 in the till. M-Pesa and bank payments stay separate.</p>
+                    </div>
+                  </div>
+                  <figcaption>Explore the sample shop below</figcaption>
+                  <div class="phone-dock" role="group" aria-label="Sample shop views">
+                    <button type="button" data-sample="home" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#i-home"/></svg>Home</button>
+                    <button type="button" data-sample="activity" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-repeat"/></svg>Activity</button>
+                    <button type="button" data-sample="record" aria-pressed="false" class="phone-fab" aria-label="What you can record"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></button>
+                    <button type="button" data-sample="debts" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-wallet"/></svg>Debts</button>
+                    <button type="button" data-sample="insights" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg>Insights</button>
+                  </div>
+                </figure>
                 <span class="iphone-home" aria-hidden="true"></span>
               </div>
             </div>
@@ -354,33 +408,33 @@
         </section>
         <section class="public-width public-section" id="how-it-works" aria-labelledby="how-heading">
           <p class="lower-label">How it works</p>
-          <h2 id="how-heading">From first deposit to final payment</h2>
+          <h2 id="how-heading">A day at the repair counter</h2>
           <ol class="public-steps">
             <li>
               <span><svg class="icon" aria-hidden="true"><use href="#i-ledger"/></svg></span>
-              <h3>Record the sale</h3>
-              <p>Enter the customer’s name, the total and any deposit. Add a pickup date or a due date if you need one.</p>
+              <h3>Take a deposit</h3>
+              <p>Amina leaves a deposit of KES 2,000 for a laptop repair. Record it against the job and set a pickup date.</p>
             </li>
             <li>
               <span><svg class="icon" aria-hidden="true"><use href="#i-whatsapp"/></svg></span>
-              <h3>Follow up on time</h3>
-              <p>See who’s due to pay today. Review a WhatsApp reminder before you send it, or note when they’ve promised to pay.</p>
+              <h3>Follow up on the balance</h3>
+              <p>Preview a WhatsApp reminder. When Amina pays, paste the M-Pesa confirmation SMS, check the details and record the payment.</p>
             </li>
             <li>
               <span><svg class="icon" aria-hidden="true"><use href="#i-wallet"/></svg></span>
-              <h3>Update the balance</h3>
-              <p>Enter a payment or paste an M-Pesa confirmation SMS. Check the details and save. Kwanja works out what’s left.</p>
+              <h3>Check the till</h3>
+              <p>Count the cash in your drawer. Kwanja shows the difference between your count and the cash you recorded, with M-Pesa and bank payments kept separate.</p>
             </li>
           </ol>
         </section>
         <section class="public-width public-section" id="features" aria-labelledby="features-heading">
           <p class="lower-label">What you can do</p>
-          <h2 id="features-heading">Your shop’s money, in one place</h2>
+          <h2 id="features-heading">Your shop’s money in one place</h2>
           <ul class="public-steps">
             <li>
               <span><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></span>
               <h3>Sales and expenses</h3>
-              <p>Record M-Pesa, cash and bank payments as they happen, including part payments and deposits.</p>
+              <p>Split a sale between cash, M-Pesa and bank. Log expenses such as stock, transport and rent.</p>
             </li>
             <li>
               <span><svg class="icon" aria-hidden="true"><use href="#i-files"/></svg></span>
@@ -390,22 +444,22 @@
             <li>
               <span><svg class="icon" aria-hidden="true"><use href="#i-wallet"/></svg></span>
               <h3>Debts and suppliers</h3>
-              <p>See who owes you, what you owe, and who to follow up today.</p>
+              <p>Track customer instalments and supplier bills. See who needs a reminder today.</p>
             </li>
             <li>
-              <span><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg></span>
-              <h3>End of day</h3>
-              <p>Count the cash in the till and compare it with what your records expect.</p>
+              <span><svg class="icon" aria-hidden="true"><use href="#i-repeat"/></svg></span>
+              <h3>Activity</h3>
+              <p>Find a payment by name, amount or M-Pesa code. Filter by date, transaction type or payment method.</p>
             </li>
             <li>
               <span><svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg></span>
               <h3>Insights</h3>
-              <p>Compare today, this week or this month with the period before.</p>
+              <p>Compare sales, spending and cash flow with the previous period. See which days brought in the most money.</p>
             </li>
             <li>
               <span><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg></span>
-              <h3>Your records stay yours</h3>
-              <p>Import from a spreadsheet and export to CSV whenever you need to.</p>
+              <h3>Spreadsheet tools</h3>
+              <p>Preview debts from a CSV file before adding them. Download your ledger or export filtered activity.</p>
             </li>
           </ul>
         </section>
@@ -438,15 +492,16 @@
           </div>
         </section>
         <section class="public-width public-cta" aria-labelledby="cta-heading">
-          <h2 id="cta-heading">Who owes you today?</h2>
-          <p>Start with one customer or bring your records over from a spreadsheet.</p>
+          <h2 id="cta-heading">Record your first sale.</h2>
+          <p>Start with today’s takings or bring your existing debts over from a spreadsheet.</p>
+          <button class="public-demo link" type="button" data-action="skip" hidden>Explore the demo ledger</button>
           <div class="cta-actions">
-            <a class="pill primary large" href="#signup">Start your ledger<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+            <a class="pill primary large" href="#signup">Create account<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
             <button class="pill light public-install" type="button" data-action="install-app" hidden><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Install Kwanja</button>
           </div>
         </section>
       </main>
-      <footer class="public-footer"><div class="public-width"><a class="brand" href="#home" aria-label="Kwanja home"><img src="logo/kwanja-lockup.svg" alt="Kwanja"></a><a href="#about">About us</a><a href="#questions">FAQ</a><a href="#login">Log in</a></div></footer>
+      <footer class="public-footer"><div class="public-width"><a class="brand" href="#home" aria-label="Kwanja home"><img src="logo/kwanja-lockup.svg" alt="Kwanja"></a><a href="#features">Features</a><a href="#about">About us</a><a href="#questions">FAQ</a><a href="#login">Log in</a></div></footer>
     </div>
 
     <div class="auth-layout" id="auth-layout" hidden>
@@ -523,6 +578,12 @@
     </div>
   </section>
 
+  <dialog id="invoice-film" aria-labelledby="film-title">
+    <div><h2 id="film-title">Print preview</h2><button type="button" class="icon-button" aria-label="Close video" autofocus><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
+    <video playsinline controls muted preload="none" aria-describedby="film-summary" src="kwanja-invoice.mp4"></video>
+    <p id="film-error" role="status" hidden>Video unavailable. Check your connection and try again.</p>
+    <p id="film-summary">A sample shop bills KES 8,200 for a laptop repair. The invoice rolls out, ready to share or download as a PDF.</p>
+  </dialog>
   <dialog id="dialog" aria-labelledby="dialog-title">
     <div class="dialog-heading"><h2 id="dialog-title" tabindex="-1"></h2><button type="button" class="icon-button" data-action="close" aria-label="Close dialog"><svg class="icon"><use href="#i-close"/></svg></button></div>
     <div id="dialog-content"></div>

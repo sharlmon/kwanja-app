@@ -2761,7 +2761,32 @@ function updateOfflineStatus() {
 /* The public website and account setup use the same entry point as the ledger. */
 const onboardedKey = 'kwanja-onboarded';
 const welcome = byId('welcome');
-const publicHashes = new Set(['#home', '#welcome', '#repair-demo', '#how-it-works', '#about', '#questions']);
+const invoiceFilm = byId('invoice-film');
+const invoiceVideo = invoiceFilm.querySelector('video');
+document.querySelector('.hero-play').addEventListener('click', () => {
+  invoiceFilm.showModal();
+  byId('film-error').hidden = true;
+  if (invoiceVideo.error) invoiceVideo.load();
+  invoiceVideo.currentTime = 0;
+  invoiceVideo.play().catch(() => { /* Native controls remain available. */ });
+});
+invoiceVideo.addEventListener('error', () => { byId('film-error').hidden = false; });
+invoiceFilm.querySelector('button').addEventListener('click', () => invoiceFilm.close());
+invoiceFilm.addEventListener('close', () => invoiceVideo.pause());
+
+const shopPreview = document.querySelector('.shop-preview');
+shopPreview.querySelector('.phone-dock').addEventListener('click', (event) => {
+  const selected = event.target.closest('[data-sample]');
+  if (!selected) return;
+  shopPreview.querySelectorAll('[data-sample]').forEach(button => {
+    button.setAttribute('aria-pressed', String(button === selected));
+  });
+  shopPreview.querySelectorAll('[data-sample-page]').forEach(page => {
+    page.hidden = page.dataset.samplePage !== selected.dataset.sample;
+  });
+});
+
+const publicHashes = new Set(['#home', '#welcome', '#repair-demo', '#how-it-works', '#features', '#about', '#questions']);
 const oauthCallback = new URLSearchParams(location.search).has('clerk_oauth');
 let authIntent = 'signup';
 let loginMethod = 'password';

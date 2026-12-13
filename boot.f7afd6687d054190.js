@@ -2,7 +2,7 @@
 // Runs before the page is drawn. A shop that is already signed in gets a spinner, not the website, while the books load.
 (() => {
   const page = location.hash.slice(1).split('/')[0];
-  if (['home', 'welcome', 'repair-demo', 'how-it-works', 'about', 'questions', 'login', 'signup'].includes(page)) return;
+  if (['home', 'welcome', 'repair-demo', 'how-it-works', 'features', 'about', 'questions', 'login', 'signup'].includes(page)) return;
   let signedIn = /(?:^|;\s*)__client_uat[^=;]*=[1-9]/.test(document.cookie);
   try { signedIn = signedIn || localStorage.getItem('kwanja-signed-in') === '1'; } catch { /* storage unavailable */ }
   if (!signedIn && !['overview', 'ledger', 'contacts', 'settings', 'history', 'closing', 'notifications'].includes(page)) return;
