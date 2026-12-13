@@ -2,7 +2,7 @@
    neutral canvas, white rounded cards, black pills, one lime accent. Responsive, phone first. */
 body.is-welcome { background: var(--page); }
 body.is-welcome .shell { display: none; }
-.welcome { background: linear-gradient(180deg, #f1f1f3, #e6e6e9 60%); color: var(--ink); min-height: 100dvh; }
+.welcome { background: var(--page2); color: var(--ink); min-height: 100dvh; }
 .welcome[hidden] { display: none; }
 .public-width { width: min(1120px, calc(100% - 40px)); margin-inline: auto; }
 .w-step[hidden], [data-step][hidden] { display: none; }
@@ -206,7 +206,7 @@ a.wallet-card::before, .wallet-card::before { display: none; }
 .public-steps article > .step-note { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: auto; padding-top: 14px; border-top: 1px solid var(--line); font-size: .86rem; font-weight: 600; color: var(--ink2); }
 .step-note .brand-mark { height: 26px; }
 
-.public-dark { border-radius: 32px; background: linear-gradient(125deg, #26262a 0%, #0c0c0e 45%, #1d1d21 62%, #08080a 100%); color: #fff; }
+.public-dark { border-radius: 32px; background: var(--black); color: #fff; }
 .about-panel { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: 12px clamp(24px, 5vw, 64px); padding: clamp(24px, 5vw, 56px); }
 .about-panel .eyebrow { grid-column: 1 / -1; color: #9c9ca4; }
 .about-copy { display: grid; gap: 14px; align-content: start; color: #c9c9cf; }
@@ -243,20 +243,17 @@ a.wallet-card::before, .wallet-card::before { display: none; }
   .public-account .pill { padding: 0 14px; }
 }
 
-/* Tinted glass, as on the ASUDI planner but in Kwanja's orange. Only on things that float or are pressed:
-   clear glass cannot be seen on white, so it carries its own colour. Lists and forms stay solid. */
+/* Frosted glass, only on bars that float over content. Neutral: orange is kept for actions. */
 :root {
-  --glass: linear-gradient(112deg, rgb(255 140 70 / 30%), rgb(239 106 58 / 20%) 48%, rgb(247 176 75 / 32%)), linear-gradient(180deg, rgb(255 255 255 / 66%), rgb(255 255 255 / 40%) 55%, rgb(255 255 255 / 58%));
-  --glass-edge: inset 0 1px 0 rgb(255 255 255 / 95%), inset 0 -2px 4px rgb(194 70 26 / 18%), inset 0 0 16px rgb(255 255 255 / 40%), 0 0 0 1px rgb(239 106 58 / 28%);
-  --glass-shadow: 0 14px 30px -14px rgb(194 70 26 / 45%);
+  --glass: rgb(255 255 255 / 76%);
+  --glass-edge: 0 0 0 1px rgb(22 23 28 / 9%);
+  --glass-shadow: 0 10px 24px -18px rgb(22 23 28 / 40%);
 }
 
-/* a soft orange light at the top of each page, for the glass to pick up */
-.shell, .public-site { background: radial-gradient(120% 420px at 50% 0, rgb(247 160 75 / 24%), rgb(247 160 75 / 0%)) no-repeat, var(--white); }
 
 .shell .dock { border: 0; isolation: isolate; background: var(--glass); box-shadow: var(--glass-edge), var(--glass-shadow); -webkit-backdrop-filter: blur(17px) saturate(2.2); backdrop-filter: blur(17px) saturate(2.2); }
 .shell .dock a, .shell .dock-search { color: #2b2320; }
-.shell .dock a[aria-current="page"] { color: var(--ink); background: linear-gradient(180deg, #fff, rgb(255 255 255 / 78%)); box-shadow: inset 0 1px 0 #fff, inset 0 -6px 12px -8px rgb(239 106 58 / 60%), 0 6px 14px -6px rgb(194 70 26 / 45%); }
+.shell .dock a[aria-current="page"] { color: var(--ink); background: var(--chip); }
 
 .shell .topbar { position: sticky; top: max(8px, env(safe-area-inset-top)); z-index: 9; padding: 6px 8px; border-radius: 32px; isolation: isolate; background: var(--glass); box-shadow: var(--glass-edge), var(--glass-shadow); -webkit-backdrop-filter: blur(18px) saturate(2.2); backdrop-filter: blur(18px) saturate(2.2); }
 .shell .topbar .round { background: rgb(255 255 255 / 55%); }
@@ -264,29 +261,29 @@ a.wallet-card::before, .wallet-card::before { display: none; }
 .public-header { padding: 8px 0; background: transparent; }
 .public-bar { padding: 7px 8px 7px 14px; border-radius: 32px; isolation: isolate; background: var(--glass); box-shadow: var(--glass-edge), var(--glass-shadow); -webkit-backdrop-filter: blur(18px) saturate(2.2); backdrop-filter: blur(18px) saturate(2.2); }
 
-/* quick actions and second-choice buttons: tinted glass tiles */
-.shell .quick :is(button, a), .phone-tiles > span, .pill.light { background: var(--glass); box-shadow: var(--glass-edge); }
+/* quick actions and second-choice buttons: flat grey */
+.shell .quick :is(button, a), .phone-tiles > span, .pill.light { background: var(--card); box-shadow: none; }
 
-/* first-choice buttons stay solid orange, with a lit rim */
-:is(.pill.primary, .button.primary, .fab, .phone-dock .phone-fab) { box-shadow: inset 0 1px 1px rgb(255 255 255 / 75%), inset 0 -3px 8px rgb(150 50 10 / 28%), 0 10px 20px -10px rgb(194 70 26 / 70%); }
+/* first-choice buttons: flat orange */
+:is(.pill.primary, .button.primary, .fab, .phone-dock .phone-fab) { box-shadow: none; }
 
-.toast { background: rgb(33 24 20 / 76%); border: 1px solid rgb(255 255 255 / 24%); box-shadow: inset 0 1px 0 rgb(255 255 255 / 28%), 0 14px 30px -12px rgb(60 20 5 / 55%); -webkit-backdrop-filter: blur(20px) saturate(2); backdrop-filter: blur(20px) saturate(2); }
+.toast { background: rgb(22 23 28 / 86%); border: 1px solid rgb(255 255 255 / 24%); box-shadow: inset 0 1px 0 rgb(255 255 255 / 28%), 0 14px 30px -12px rgb(22 23 28 / 45%); -webkit-backdrop-filter: blur(20px) saturate(2); backdrop-filter: blur(20px) saturate(2); }
 
 /* every control gives a little under the finger */
 :is(.pill, .button, .fab, .round, .quick > *, .dock a, .dock-search, .chips button):active:not(:disabled) { scale: .96; filter: brightness(.95); }
 
 /* people who ask for less see-through, or more contrast, get solid surfaces */
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
-  .shell .dock, .shell .topbar, .public-bar, .shell .quick :is(button, a), .phone-tiles > span, .pill.light { background: #fdf1ea; box-shadow: 0 0 0 1px #b4694a; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .shell .dock, .shell .topbar, .public-bar, .shell .quick :is(button, a), .phone-tiles > span, .pill.light { background: var(--card); box-shadow: 0 0 0 1px #77777f; -webkit-backdrop-filter: none; backdrop-filter: none; }
   .toast { background: var(--black); -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 
-/* homepage layout: the product sits on an orange stage, close under the two actions */
-.stage { min-width: 0; padding: clamp(10px, 2.4vw, 22px); border-radius: 44px; background: radial-gradient(120% 90% at 80% 0, #f7a04b, #ef6a3a 55%, #d9531f); box-shadow: 0 30px 60px -34px rgb(194 70 26 / 80%); }
-.stage .phone { border: 0; box-shadow: 0 18px 40px -26px rgb(60 20 5 / 70%); }
+/* homepage layout: the product sits on a grey panel, close under the two actions */
+.stage { min-width: 0; padding: clamp(10px, 2.4vw, 22px); border-radius: 44px; background: var(--card); }
+.stage .phone { border: 1px solid var(--line); box-shadow: none; }
 .hero-facts { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 0; padding: 0; list-style: none; }
-.hero-facts li { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 99px; background: rgb(255 255 255 / 72%); box-shadow: inset 0 0 0 1px rgb(239 106 58 / 22%); font-size: .8rem; font-weight: 600; }
-.hero-facts .icon { width: 15px; height: 15px; color: #c2461a; }
+.hero-facts li { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 99px; background: var(--card); font-size: .8rem; font-weight: 600; }
+.hero-facts .icon { width: 15px; height: 15px; color: var(--muted); }
 .cta-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 .public-steps { counter-reset: step; }
 .public-steps article { position: relative; counter-increment: step; }

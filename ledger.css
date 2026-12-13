@@ -8,7 +8,7 @@
   /* The accent names are kept so older rules follow: the accent is now black. */
   --lime: #16171c; --lime-soft: #ebebee; --lime-ink: #fff;
   --plus: var(--ink); --minus: #b3261e; --black: #16171c;
-  --accent: #ef6a3a; --accent-fill: linear-gradient(180deg, #f58b50, #ec5e2e); --accent-ink: #16171c;
+  --accent: #ef6a3a; --accent-fill: var(--accent); --accent-ink: #16171c;
   --sans: "DM Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --ease: cubic-bezier(.2, .8, .2, 1); --spring: cubic-bezier(.3, 1.4, .5, 1);
   --soft: none;
@@ -247,7 +247,7 @@ dialog::before { content: ""; display: block; width: 38px; height: 4px; margin: 
 .detail-top .overdue { color: var(--minus); font-weight: 600; }
 .detail-top .paid { color: var(--plus); font-weight: 600; }
 .detail-amount { display: block; font-size: 2.4rem; font-weight: 600; letter-spacing: -.045em; line-height: 1.15; font-variant-numeric: tabular-nums; }
-.claim-card { display: grid; gap: 22px; padding: 18px; border-radius: 22px; background: linear-gradient(125deg, #26262a 0%, #0c0c0e 45%, #1d1d21 62%, #08080a 100%); color: #fff; box-shadow: var(--lift); }
+.claim-card { display: grid; gap: 22px; padding: 18px; border-radius: 22px; background: var(--black); color: #fff; box-shadow: var(--lift); }
 .claim-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; color: #c9c9cf; font-size: .82rem; font-weight: 600; letter-spacing: .04em; }
 .claim-head img { width: 30px; height: 30px; }
 .claim-job { font-size: 1.1rem; font-weight: 500; line-height: 1.35; overflow-wrap: anywhere; }
@@ -471,11 +471,11 @@ dialog::before { content: ""; display: block; width: 38px; height: 4px; margin: 
 
 /* first-run screens */
 .start { display: grid; gap: 14px; margin-top: 14px; }
-.start-hero { display: grid; justify-items: center; gap: 8px; padding: 26px 18px 24px; border-radius: 28px; text-align: center; background: radial-gradient(130% 100% at 50% 0, rgb(247 160 75 / 34%), rgb(255 138 76 / 12%) 60%, rgb(255 138 76 / 6%)); box-shadow: inset 0 0 0 1px rgb(239 106 58 / 16%); }
+.start-hero { display: grid; justify-items: center; gap: 8px; padding: 26px 18px 24px; border-radius: 28px; text-align: center; background: var(--card); }
 .start-hero strong { font-size: 1.35rem; font-weight: 700; letter-spacing: -.03em; text-wrap: balance; }
 .start-hero p { max-width: 32ch; color: var(--ink2); font-size: .92rem; }
 .start-art { display: grid; gap: 8px; width: min(100%, 260px); margin-bottom: 12px; }
-.art-card { display: flex; align-items: center; gap: 10px; padding: 10px 14px 10px 10px; border-radius: 20px; background: rgb(255 255 255 / 86%); box-shadow: inset 0 1px 0 #fff, 0 14px 26px -16px rgb(194 70 26 / 55%); rotate: -3deg; }
+.art-card { display: flex; align-items: center; gap: 10px; padding: 10px 14px 10px 10px; border-radius: 20px; background: rgb(255 255 255 / 86%); box-shadow: inset 0 1px 0 #fff, 0 14px 26px -16px rgb(22 23 28 / 30%); rotate: -3deg; }
 .art-card + .art-card { rotate: 2.5deg; translate: 10px 0; }
 .art-card .contact-avatar { width: 36px; height: 36px; font-size: .74rem; }
 .art-lines { display: grid; flex: 1; gap: 6px; }
@@ -484,13 +484,13 @@ dialog::before { content: ""; display: block; width: 38px; height: 4px; margin: 
 .art-card b { font-size: .92rem; font-variant-numeric: tabular-nums; }
 .art-card b.minus { color: var(--minus); }
 .art-faces { display: flex; justify-content: center; padding: 6px 0; }
-.art-faces .contact-avatar { width: 58px; height: 58px; border: 3px solid #fff; box-shadow: 0 12px 22px -14px rgb(194 70 26 / 70%); }
+.art-faces .contact-avatar { width: 58px; height: 58px; border: 3px solid #fff; box-shadow: 0 12px 22px -14px rgb(22 23 28 / 35%); }
 .art-faces .contact-avatar + .contact-avatar { margin-left: -12px; }
 .start-rows { display: grid; gap: 8px; }
 .start-row { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 72px; padding: 12px 14px; border: 0; border-radius: 22px; background: var(--card); text-align: left; }
 .start-row:active { scale: .98; }
 .start-icon { display: grid; flex: none; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--white); }
-.start-row:first-child { background: var(--accent-fill); color: var(--accent-ink); box-shadow: inset 0 1px 1px rgb(255 255 255 / 75%), 0 14px 24px -14px rgb(194 70 26 / 80%); }
+.start-row:first-child { background: var(--accent-fill); color: var(--accent-ink); }
 .start-copy { display: grid; flex: 1; min-width: 0; gap: 2px; }
 .start-copy b { font-size: .98rem; font-weight: 600; }
 .start-copy small { color: var(--muted); font-size: .8rem; line-height: 1.35; }
