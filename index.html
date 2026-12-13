@@ -29,9 +29,9 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <link rel="stylesheet" href="ledger.4fad7d74e891eb53.css">
-  <link rel="stylesheet" href="public.4662108f80bde1cc.css">
+  <link rel="stylesheet" href="public.05241dded0ebe666.css">
   <script src="config.e29e0d7d06cd27e2.js"></script>
-  <script src="ledger.0f0b5702f8dc4c9c.js" defer></script>
+  <script src="ledger.a92fdd11a782ed3e.js" defer></script>
 </head>
 <body class="is-welcome">
   <svg xmlns="http://www.w3.org/2000/svg" class="icon-library" aria-hidden="true">
@@ -317,7 +317,8 @@
 
     <div class="auth-layout" id="auth-layout" hidden>
       <aside class="auth-side">
-        <a class="brand" href="#home" aria-label="Kwanja home"><img src="logo/kwanja-lockup.svg" alt="Kwanja"></a>
+        <a class="brand" href="#home" aria-label="Kwanja home"><img src="logo/kwanja-lockup-reverse.svg" alt="Kwanja"></a>
+        <p class="auth-pitch">Know who owes you. <mark>Get paid faster.</mark></p>
         <div class="auth-art" aria-hidden="true">
           <div class="mini-ledger">
             <div class="mini-head"><span>Westlands Device Repair</span><span class="mini-tag">Sample</span></div>
@@ -327,7 +328,6 @@
             <div class="mini-total"><span>Net outstanding</span><b>KES 13,200</b></div>
           </div>
         </div>
-        <div class="auth-pitch"><strong>Your business ledger</strong><p>Track repair deposits, device credit and parts bills.</p></div>
       </aside>
       <div class="auth-content">
         <div class="auth-top">
@@ -335,6 +335,7 @@
         </div>
         <div class="auth-card">
           <div class="w-step" data-step="email" hidden>
+            <nav class="auth-tabs" aria-label="Account"><a href="#login" data-auth="login">Log in</a><a href="#signup" data-auth="signup">Create account</a></nav>
             <h1 tabindex="-1" id="auth-heading">Create your account</h1>
             <p class="w-sub" id="auth-description">We will send a six-digit code to verify your email.</p>
             <div class="auth-providers" id="auth-providers" hidden>
@@ -344,13 +345,12 @@
             </div>
             <form class="auth-form" data-form="email">
               <label class="field"><span>Email address</span><input name="email" type="email" inputmode="email" autocomplete="email" placeholder="you@business.co.ke" required></label>
-              <label class="field" id="auth-password-field" hidden><span>Password</span><input name="password" type="password" autocomplete="current-password" disabled></label>
+              <div class="field" id="auth-password-field" hidden><div class="field-head"><label for="auth-password">Password</label><button class="link" type="button" data-action="password-recovery">Forgot password?</button></div><div class="password-box"><input id="auth-password" name="password" type="password" autocomplete="current-password" disabled><button type="button" data-action="toggle-password" aria-controls="auth-password" aria-pressed="false">Show</button></div></div>
               <div id="clerk-captcha"></div>
               <p class="form-error" role="alert" hidden></p>
               <button class="pill primary large block" type="submit">Send code</button>
             </form>
-            <div class="auth-code-actions" id="password-options" hidden><button class="link" type="button" data-action="switch-login-method">Use an email code</button><button class="link" type="button" data-action="password-recovery">Forgot password?</button></div>
-            <p class="auth-switch"><span id="auth-switch-copy">Already have an account?</span> <a class="link" id="auth-switch-link" href="#login">Log in</a></p>
+            <div class="auth-alt" id="password-options" hidden><p class="auth-or"><span>or</span></p><button class="pill auth-second" type="button" data-action="switch-login-method">Use an email code</button></div>
             <p class="demo-only auth-demo-note">Demo mode. No email is sent and any six digits work.</p>
           </div>
           <div class="w-step" data-step="code" hidden>

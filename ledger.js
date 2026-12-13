@@ -1252,17 +1252,24 @@ function passwordAuthEnabled() {
   return authMode === 'clerk' && window.KWANJA_PASSWORD_AUTH === true;
 }
 
+function showPassword(show) {
+  byId('auth-password').type = show ? 'text' : 'password';
+  const toggle = welcome.querySelector('[data-action="toggle-password"]');
+  toggle.textContent = show ? 'Hide' : 'Show';
+  toggle.setAttribute('aria-pressed', String(show));
+}
+
 function updateEmailScreen(copyOnly = false) {
   const login = authIntent === 'login';
   const passwords = passwordAuthEnabled();
   const passwordLogin = login && passwords && loginMethod === 'password';
-  byId('auth-heading').textContent = t(login ? 'Log in to Kwanja' : 'Create your account');
+  byId('auth-heading').textContent = t(login ? 'Welcome back' : 'Create your account');
   byId('auth-description').textContent = t(passwordLogin ? 'Enter your email and password.'
     : login ? 'Use your account email to get a fresh sign-in code.' : 'We’ll send a six-digit code to verify your email.');
-  byId('auth-switch-copy').textContent = t(login ? 'New to Kwanja?' : 'Already have an account?');
-  const link = byId('auth-switch-link');
-  link.href = login ? '#signup' : '#login';
-  link.textContent = t(login ? 'Create account' : 'Log in');
+  welcome.querySelectorAll('.auth-tabs a').forEach((tab) => {
+    if (tab.dataset.auth === authIntent) tab.setAttribute('aria-current', 'page');
+    else tab.removeAttribute('aria-current');
+  });
   const form = welcome.querySelector('[data-form="email"]');
   const submit = form.querySelector('[type="submit"]');
   submit.textContent = t(passwordLogin ? 'Log in' : 'Send code');
@@ -1274,8 +1281,8 @@ function updateEmailScreen(copyOnly = false) {
   password.disabled = !passwordLogin;
   password.required = passwordLogin;
   password.value = '';
+  showPassword(false);
   byId('password-options').hidden = !login || !passwords;
-  byId('password-options').querySelector('[data-action="password-recovery"]').hidden = !passwordLogin;
   const providers = byId('auth-providers');
   providers.hidden = authMode !== 'clerk' || !configuredProviders.length;
   providers.querySelectorAll('[data-provider]').forEach((button) => { button.hidden = !configuredProviders.includes(button.dataset.provider); });
@@ -1681,6 +1688,7 @@ Object.assign(clickActions, {
   'retry-auth': afterSignIn,
   signout: () => leaveSession(),
   provider: startOAuth,
+  'toggle-password': () => showPassword(byId('auth-password').type === 'password'),
   'account-security': managePassword,
   'open-ledger': openNewLedger,
   'switch-login-method': () => {
