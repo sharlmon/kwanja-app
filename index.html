@@ -28,10 +28,10 @@
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <link rel="stylesheet" href="ledger.2ad54be90359e5c2.css">
-  <link rel="stylesheet" href="public.776741fbfadcf481.css">
+  <link rel="stylesheet" href="ledger.4fad7d74e891eb53.css">
+  <link rel="stylesheet" href="public.6180eee13ec3c034.css">
   <script src="config.e29e0d7d06cd27e2.js"></script>
-  <script src="ledger.0fd9a7a33c5a8e7c.js" defer></script>
+  <script src="ledger.492ab722cd4d93f9.js" defer></script>
 </head>
 <body class="is-welcome">
   <svg xmlns="http://www.w3.org/2000/svg" class="icon-library" aria-hidden="true">
@@ -79,14 +79,15 @@
         <h1 class="sr-only" id="page-title">Overview</h1>
         <p class="sr-only" id="page-context"></p>
         <section class="wallets" aria-label="Ledger balances">
-          <div class="balance-top">
+          <div class="balance-card balance-top">
             <a class="hero-balance" href="#ledger/receivable">
               <span class="hero-label">Owed to you</span>
               <strong class="wallet-value"><small>KES</small><span id="receivable-total"></span></strong>
             </a>
             <button class="privacy balance-eye" id="overview-privacy" type="button" data-action="privacy" aria-pressed="false" aria-label="Hide amounts" hidden><svg class="icon" aria-hidden="true"><use href="#i-eye"/></svg></button>
+            <div class="balance-progress" id="balance-progress" hidden><span class="balance-bar" aria-hidden="true"><i id="balance-fill"></i></span><p class="balance-collected" id="balance-collected"></p></div>
+            <p class="hero-chips"><span class="hero-chip" id="receivable-count"></span><span class="wallet-overdue hero-chip" id="overdue-chip" hidden></span></p>
           </div>
-          <p class="hero-chips"><span class="hero-chip" id="receivable-count"></span><span class="wallet-overdue hero-chip" id="overdue-chip" hidden></span></p>
           <div class="quick">
             <button type="button" data-action="new"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg><span>Add debt</span></button>
             <button type="button" data-action="pick-payment"><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg><span>Payment</span></button>
@@ -199,11 +200,14 @@
           <div class="stage">
           <figure class="phone" aria-label="Example ledger showing customer and supplier balances">
             <div class="phone-top"><img src="logo/kwanja-mark.svg" alt=""><span>Westlands Device Repair</span><span class="chip">Sample ledger</span></div>
+            <div class="balance-card">
             <div class="hero-balance">
               <span class="hero-label">Owed to you</span>
               <strong class="wallet-value"><small>KES</small><span>31,600</span></strong>
             </div>
-            <p class="hero-chips"><span class="hero-chip">2 open debts</span><span class="hero-chip wallet-overdue">KES 6,200 overdue</span></p>
+              <div class="balance-progress"><span class="balance-bar" aria-hidden="true"><i style="width:6%"></i></span><p class="balance-collected"><b>KES 2,000</b> collected of <b>KES 33,600</b></p></div>
+              <p class="hero-chips"><span class="hero-chip">2 open debts</span><span class="hero-chip wallet-overdue">KES 6,200 overdue</span></p>
+            </div>
             <div class="phone-tiles" aria-hidden="true"><span><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg><span>Add debt</span></span><span><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg><span>Payment</span></span><span><svg class="icon" aria-hidden="true"><use href="#i-send"/></svg><span>Remind</span></span></div>
             <div class="entry-row" data-direction="receivable"><span class="row-face"><span class="contact-avatar avatar-0" aria-hidden="true">AM</span><span class="row-badge receivable" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="#i-in"/></svg></span></span><span class="row-main"><small>Laptop screen replacement · deposit paid</small><strong>Amina Mwangi</strong></span><span class="row-side"><strong class="row-amount">+KES 6,200</strong><small class="late">Overdue</small></span></div>
             <div class="entry-row" data-direction="receivable"><span class="row-face"><span class="contact-avatar avatar-3" aria-hidden="true">MI</span><span class="row-badge receivable" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="#i-in"/></svg></span></span><span class="row-main"><small>Refurbished laptop sale on credit</small><strong>Metro IT Services</strong></span><span class="row-side"><strong class="row-amount">+KES 25,400</strong><small class="">Due 20 Dec</small></span></div>

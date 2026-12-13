@@ -163,7 +163,7 @@ a.wallet-card::before, .wallet-card::before { display: none; }
 .phone-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; font-weight: 600; font-size: .92rem; }
 .phone-top img { width: 32px; height: 32px; }
 .phone-top .chip { margin-left: auto; }
-.phone .hero-balance { margin-top: 26px; }
+.phone .balance-card { margin-top: 22px; }
 .phone-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.5rem), 1fr)); gap: 8px; margin: 20px 0 8px; }
 .phone-tiles > span { display: grid; justify-items: center; gap: 4px; padding: 13px 4px 11px; border-radius: 22px; background: var(--card); font-size: .8rem; font-weight: 600; }
 .phone-tiles .icon { width: 22px; height: 22px; }
@@ -321,9 +321,6 @@ html { scroll-padding-block: calc(80px + env(safe-area-inset-top)) calc(96px + e
 :root { --navy: #0c1328; --navy-lift: #1b2a52; --mint: #7ce5bd; }
 .shell, .public-site { background: #f6f7fa; }
 .phone { background: var(--white); }
-.hero-balance { margin-inline: 0; padding: 22px 16px 24px; border-radius: 28px; color: #fff; background: linear-gradient(150deg, var(--navy-lift), var(--navy) 70%); }
-.hero-balance .hero-label, .hero-balance .wallet-value small { color: var(--mint); }
-.hero-balance .wallet-value { color: #fff; }
 .shell .quick :is(button, a), .phone-tiles > span { background: var(--white); box-shadow: 0 0 0 1px #dfe2ec; }
 .quick .icon, .phone-tiles .icon { color: #e25510; }
 .owe-line { background: var(--white); box-shadow: 0 0 0 1px #dfe2ec; }
@@ -332,15 +329,6 @@ html { scroll-padding-block: calc(80px + env(safe-area-inset-top)) calc(96px + e
 .banner .coin { color: var(--navy); }
 .entry-row[data-direction="receivable"] .row-amount { color: #007a55; }
 .entry-row[data-direction="payable"] .row-amount { color: var(--minus); }
-/* hide amounts sits on the balance card, level with its label; a sibling of the link, not inside it */
-.balance-top { position: relative; }
-.balance-top .hero-balance { padding-top: 10px; }
-.balance-top .hero-label { display: grid; place-content: center; min-height: 44px; padding-inline: 44px; }
-.balance-eye { position: absolute; top: 10px; right: 10px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: rgb(255 255 255 / 12%); color: #fff; cursor: pointer; }
-.balance-eye:hover { background: rgb(255 255 255 / 22%); }
-.balance-eye:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
-.balance-eye .icon { width: 20px; height: 20px; }
-.balance-top .wallet-value { margin-top: 6px; }
 
 /* contact icons: glossy, like a phone's contact circles. A highlight over the top half, a lit rim and a soft shadow. */
 .contact-avatar { --tone-a: #ff7a36; --tone-b: #c2410c; color: #fff; font-family: ui-rounded, "SF Pro Rounded", "DM Sans", sans-serif; font-weight: 700; letter-spacing: .02em; text-shadow: 0 1px 1px rgb(0 0 0 / 28%);
@@ -352,3 +340,23 @@ html { scroll-padding-block: calc(80px + env(safe-area-inset-top)) calc(96px + e
 .row-badge, .chase-badge { box-shadow: inset 0 1px 0 rgb(255 255 255 / 45%), 0 2px 5px -1px rgb(12 19 40 / 45%); }
 .row-badge.receivable, .chase-badge.receivable { background: linear-gradient(180deg, #ff9a5c, #e2540f); color: #fff; }
 .row-badge.payable, .chase-badge.payable { background: linear-gradient(180deg, #3a4a78, #0c1328); color: #fff; }
+
+/* balance card: a wallet card. Label and eye on top, the amount at the left, what has come in, then the counts.
+   The Kwanja mark sits faintly in the corner. */
+.balance-card { position: relative; isolation: isolate; overflow: hidden; display: grid; gap: 14px; padding: 18px; border-radius: 28px; color: #fff; text-align: left; background: var(--navy); box-shadow: 0 18px 34px -22px rgb(12 19 40 / 70%); }
+.balance-card::after { content: ""; position: absolute; z-index: -1; right: -18px; bottom: -34px; width: 160px; height: 192px; opacity: .07; transform: rotate(-8deg); background: url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%2712%208%2040%2048%27%20fill%3D%27white%27%3E%3Crect%20x%3D%2715%27%20y%3D%2712%27%20width%3D%2713%27%20height%3D%2740%27%20rx%3D%276.5%27/%3E%3Cpath%20d%3D%27M32%2030V20a8%208%200%200%201%208-8h9z%27/%3E%3Cpath%20d%3D%27M32%2034v10a8%208%200%200%200%208%208h9z%27/%3E%3C/svg%3E") center / contain no-repeat; }
+.balance-card .hero-balance { justify-items: start; gap: 4px; color: #fff; }
+.balance-card .hero-label { display: flex; align-items: center; min-height: 36px; padding-right: 52px; color: var(--mint); font-weight: 600; }
+.balance-card .wallet-value { justify-content: flex-start; align-items: baseline; gap: 8px; color: #fff; }
+.balance-card .wallet-value small { padding-top: 0; color: var(--mint); font-size: .36em; letter-spacing: 0; }
+.balance-bar { display: block; height: 8px; border-radius: 99px; background: rgb(255 255 255 / 16%); overflow: hidden; }
+.balance-bar i { display: block; height: 100%; border-radius: inherit; background: var(--mint); }
+.balance-collected { margin: 8px 0 0; color: #b9c2dd; font-size: .84rem; }
+.balance-collected b { color: #fff; font-weight: 600; }
+.balance-card .hero-chips { justify-content: flex-start; margin: 0; }
+.balance-card .hero-chip { background: rgb(255 255 255 / 13%); color: #fff; }
+.balance-card .wallet-overdue { background: #ffd9d4; color: #8f1d17; }
+.balance-eye { position: absolute; top: 14px; right: 14px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: rgb(255 255 255 / 12%); color: #fff; cursor: pointer; }
+.balance-eye:hover { background: rgb(255 255 255 / 22%); }
+.balance-card :is(.balance-eye, .hero-balance):focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
+.balance-eye .icon { width: 20px; height: 20px; }

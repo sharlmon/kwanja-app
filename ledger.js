@@ -284,6 +284,14 @@ function renderOverview() {
   byId('receivable-total').parentElement.classList.toggle('long', formatAmount(receiveTotal).length > 9);
   byId('payable-total').textContent = walletLayout ? formatAmount(payTotal) : money(payTotal);
   byId('receivable-count').textContent = plural(receivable.length, 'open debt');
+  // How much of the money on open debts has already come in.
+  const billed = receivable.reduce((sum, entry) => sum + entry.cents, 0);
+  const collected = billed - receiveTotal;
+  byId('balance-progress').hidden = !billed;
+  byId('balance-fill').style.width = billed ? `${Math.round((collected / billed) * 100)}%` : '0';
+  byId('balance-collected').innerHTML = collected
+    ? t('{paid} collected of {total}', { paid: `<b>${money(collected)}</b>`, total: `<b>${money(billed)}</b>` })
+    : t('Nothing collected yet on {total}', { total: `<b>${money(billed)}</b>` });
   byId('payable-count').textContent = plural(payable.length, 'open bill');
 
   byId('follow-section').hidden = !entries.length;

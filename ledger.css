@@ -172,7 +172,7 @@ h2 { font-size: 1.1rem; font-weight: 600; letter-spacing: -.02em; }
 .fab { width: 48px; height: 48px; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--accent-fill); color: var(--accent-ink); transition: transform .25s var(--spring); }
 .fab:active { transform: scale(.92); }
 
-.hide-amounts :is(.wallets .wallet-value, .wallet-net strong, .wallet-overdue b, .claim-foot, .history-total, .detail-history li strong, .pay-left, .pay-balance small, .balance-figure span:last-child, .duo-pill strong, .row-amount, .dc-amount, .banner-copy p, .chip b, .detail-amount, .detail-summary p, .pay-amount b) { filter: blur(12px); user-select: none; }
+.hide-amounts :is(.wallets .wallet-value, .wallet-net strong, .wallet-overdue b, .balance-collected b, .claim-foot, .history-total, .detail-history li strong, .pay-left, .pay-balance small, .balance-figure span:last-child, .duo-pill strong, .row-amount, .dc-amount, .banner-copy p, .chip b, .detail-amount, .detail-summary p, .pay-amount b) { filter: blur(12px); user-select: none; }
 
 /* sheets */
 dialog { width: min(100%, 480px); max-width: none; max-height: 94dvh; margin: auto auto 0; padding: 10px 18px calc(22px + env(safe-area-inset-bottom)); border: 0; border-radius: 34px 34px 0 0; background: var(--white); color: var(--ink); box-shadow: 0 -30px 60px -20px rgba(0, 0, 0, .4); overflow: auto; scroll-padding-block: 64px 14px; }
