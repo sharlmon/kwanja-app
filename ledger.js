@@ -599,11 +599,23 @@ function showDialog(title, content, focusSelector, kind = '') {
   dialog.scrollTop = 0;
 }
 
-const walkthroughSteps = [
-  ['Add your first debt', 'plus', 'Use the + button to record sales, expenses, payments and what people owe.'],
-  ['Record a payment', 'check', 'Open a ledger entry and choose Record payment. Enter the amount received or paid. A partial payment reduces the outstanding balance and appears in the payment history.'],
-  ['Follow up on a balance', 'whatsapp', 'Check Follow up on Overview for customer balances due. Open a WhatsApp reminder to review the message before sending it.'],
-];
+// Only what this server can do is shown.
+function walkthroughSteps() {
+  return [
+    ['Record your money', 'plus', financeReady
+      ? 'Tap + to record a sale, an expense, a payment or a debt. A sale can be paid in full, in part or on credit.'
+      : 'Tap + to add a debt. For a repair, you can include the job reference, deposit and pickup date.'],
+    ['Print a receipt', 'files', financeReady
+      ? 'After saving a sale, tap Generate receipt. Share it on WhatsApp or download it as a PDF.'
+      : 'Open a customer’s balance and choose Receipt. Share it on WhatsApp or download it as a PDF.'],
+    ['Make receipts yours', 'settings', 'Open Menu, then Business details, to add your logo, contacts, till number and warranty.'],
+    financeReady && ['See the whole story', 'wallet', 'Tap a transaction to see what is paid, what is owed and its payment history. Take a payment or correct a mistake from there.'],
+    ['Follow up on a balance', 'whatsapp', workshopLedger
+      ? 'Open Menu, then Follow-ups, to see who to chase. Check the WhatsApp message before you send it.'
+      : 'Open a customer’s unpaid entry and choose WhatsApp reminder. Check the message before you send it.'],
+    financeReady && ['Close the day', 'check', 'Open Menu, then Close the day, to compare the cash you count with what your records expect.'],
+  ].filter(Boolean);
+}
 const seenWalkthroughs = new Set();
 
 function walkthroughKey() {
@@ -621,21 +633,19 @@ function offerWalkthrough() {
 }
 
 function showWalkthrough(index = 0) {
-  const [title, symbol, copy] = walkthroughSteps[index];
-  const last = index === walkthroughSteps.length - 1;
-  let description = t(copy);
-  if (workshopLedger && index === 0) description += ' ' + t('For a repair, you can include the job reference, deposit and pickup date.');
-  if (!workshopLedger && last) description = t('Open a customer’s unpaid entry and choose WhatsApp reminder. Review the amount and message before sending it.');
+  const steps = walkthroughSteps();
+  const [title, symbol, copy] = steps[index];
+  const last = index === steps.length - 1;
   showDialog(t(title), html`<div class="walkthrough" data-walkthrough-step="${index}">
     <div class="walkthrough-card">
       <span class="walkthrough-icon">${icon(symbol)}</span>
-      <div><p class="walkthrough-count">${t('Step {step} of {total}', { step: index + 1, total: walkthroughSteps.length })}</p><p>${description}</p></div>
+      <div><p class="walkthrough-count">${t('Step {step} of {total}', { step: index + 1, total: steps.length })}</p><p>${t(copy)}</p></div>
     </div>
     <div class="walkthrough-actions">
       <button class="link" type="button" data-action="close">${t(last ? 'Done' : 'Skip walkthrough')}</button>
       <div>
         ${index ? html`<button class="button" type="button" data-action="walkthrough-back">Back</button>` : ''}
-        <button class="button primary" type="button" data-action="${last ? 'walkthrough-add' : 'walkthrough-next'}">${t(last ? 'Add a debt' : 'Next')}</button>
+        <button class="button primary" type="button" data-action="${last ? 'walkthrough-add' : 'walkthrough-next'}">${t(last ? (financeReady ? 'Record a sale' : 'Add a debt') : 'Next')}</button>
       </div>
     </div>
   </div>`);
@@ -2397,7 +2407,7 @@ const clickActions = {
   'walkthrough-back': (button) => showWalkthrough(Number(button.closest('.walkthrough').dataset.walkthroughStep) - 1),
   'walkthrough-add': () => {
     rememberWalkthrough();
-    showNew();
+    if (financeReady) showSale(); else showNew();
   },
   'import-template': downloadImportTemplate,
   'import-edit': () => showImport(stagedImport),
