@@ -9,8 +9,8 @@ body.is-welcome .shell { display: none; }
 /* shared controls */
 .pill { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 0 20px; border: 0; border-radius: 99px; font-weight: 600; font-size: .94rem; text-align: center; transition: transform .18s var(--spring), background .2s; }
 .pill:active { transform: scale(.97); }
-.pill.primary { background: var(--black); color: #fff; }
-.pill.primary:hover { background: #26262a; }
+.pill.primary { background: var(--accent-fill); color: var(--accent-ink); }
+.pill.primary:hover { background: #f58b50; }
 .pill.light { background: var(--white); color: var(--ink); box-shadow: var(--soft); }
 .pill.light:hover { background: #fff; }
 .pill.large { min-height: 54px; padding: 0 26px; font-size: 1rem; }
@@ -150,7 +150,7 @@ a.wallet-card::before, .wallet-card::before { display: none; }
 .eyebrow { margin: 0; color: var(--muted); font-size: .9rem; font-weight: 600; }
 .hero-copy h1 { margin-top: 12px; font-size: clamp(2.7rem, 6vw, 4.8rem); font-weight: 600; line-height: 1.02; letter-spacing: -.05em; text-wrap: balance; }
 .hero-copy h1:focus { outline: 0; }
-.hero-copy mark { background: none; color: var(--plus); }
+.hero-copy mark { background: none; color: var(--accent); }
 .lede { margin-top: 18px; max-width: 44ch; color: var(--muted); font-size: clamp(1.02rem, 1.6vw, 1.18rem); line-height: 1.5; }
 .hero-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 26px; }
 .pill.light { background: var(--card); box-shadow: none; }
@@ -172,7 +172,7 @@ a.wallet-card::before, .wallet-card::before { display: none; }
 .phone .late { color: var(--minus); font-weight: 600; }
 .phone-dock { display: flex; justify-content: space-between; align-items: center; margin: 14px auto 0; max-width: 300px; padding: 6px 10px; border-radius: 99px; background: var(--white); box-shadow: var(--lift); }
 .phone-dock > span { display: grid; place-items: center; width: 40px; height: 40px; color: var(--muted); }
-.phone-dock .phone-fab { border-radius: 50%; background: var(--black); color: #fff; }
+.phone-dock .phone-fab { border-radius: 50%; background: var(--accent-fill); color: var(--accent-ink); }
 .phone figcaption { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 14px; color: var(--muted); font-size: .8rem; text-align: center; }
 .phone figcaption .icon { flex: none; width: 17px; height: 17px; }
 

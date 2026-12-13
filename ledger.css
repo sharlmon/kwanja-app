@@ -1,13 +1,14 @@
 @font-face { font-family: "DM Sans"; font-style: normal; font-weight: 400 700; font-display: swap; src: url("fonts/dm-sans-latin.woff2") format("woff2"); }
-/* Kwanja ledger. Direction: white canvas, soft grey surfaces, black actions, large figures.
-   Green means money coming to you, red means money you owe or that is late. Light theme only. */
+/* Kwanja ledger. Direction: white canvas, soft grey surfaces, orange actions with dark text, large figures.
+   Red means money you owe or that is late. White text never sits on the orange. Light theme only. */
 :root {
   --card-radius: 24px;
   --page: #ececef; --page2: #f4f4f5; --card: #f5f5f6; --white: #fff; --chip: #ebebee; --key: #f4f4f5;
-  --ink: #0d0d0e; --ink2: #3a3a3f; --muted: #6f6f76; --line: rgba(13, 13, 14, .09);
+  --ink: #16171c; --ink2: #3a3a3f; --muted: #6f6f76; --line: rgba(13, 13, 14, .09);
   /* The accent names are kept so older rules follow: the accent is now black. */
-  --lime: #0d0d0e; --lime-soft: #ebebee; --lime-ink: #fff;
-  --plus: #137a3a; --minus: #b3261e; --black: #0f0f10;
+  --lime: #16171c; --lime-soft: #ebebee; --lime-ink: #fff;
+  --plus: var(--ink); --minus: #b3261e; --black: #16171c;
+  --accent: #ef6a3a; --accent-fill: linear-gradient(180deg, #f58b50, #ec5e2e); --accent-ink: #16171c;
   --sans: "DM Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --ease: cubic-bezier(.2, .8, .2, 1); --spring: cubic-bezier(.3, 1.4, .5, 1);
   --soft: none;
@@ -55,7 +56,7 @@ h1, h2, h3, p { margin: 0; }
 .brand-shop span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .button { display: inline-flex; justify-content: center; align-items: center; gap: 8px; min-height: 56px; padding: 0 22px; border: 0; border-radius: 99px; background: var(--card); color: var(--ink); font-weight: 600; font-size: .98rem; box-shadow: var(--soft); transition: transform .18s var(--spring); }
 .button:active { transform: scale(.97); }
-.button.primary { background: var(--black); color: #fff; box-shadow: none; }
+.button.primary { background: var(--accent-fill); color: var(--accent-ink); box-shadow: none; }
 .icon-button { width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--card); box-shadow: var(--soft); }
 
 /* balance */
@@ -129,8 +130,8 @@ h2 { font-size: 1.1rem; font-weight: 600; letter-spacing: -.02em; }
 .entry-row { width: 100%; display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; gap: 12px; min-height: 64px; padding: 10px 0; border: 0; background: none; text-align: left; }
 .entry-row:active { opacity: .6; }
 .row-face { position: relative; }
-.row-badge { position: absolute; left: -4px; top: -3px; display: grid; place-items: center; width: 20px; height: 20px; border: 2px solid var(--white); border-radius: 50%; background: var(--plus); color: #fff; }
-.row-badge.payable { background: var(--black); }
+.row-badge { position: absolute; left: -4px; top: -3px; display: grid; place-items: center; width: 20px; height: 20px; border: 2px solid var(--white); border-radius: 50%; background: var(--accent); color: var(--accent-ink); }
+.row-badge.payable { background: var(--black); color: #fff; }
 .row-badge .icon { width: 11px; height: 11px; stroke-width: 3; }
 .row-main { min-width: 0; }
 .row-main small, .row-side small { display: block; color: var(--muted); font-size: .78rem; }
@@ -144,7 +145,7 @@ h2 { font-size: 1.1rem; font-weight: 600; letter-spacing: -.02em; }
 .row-status.overdue { color: var(--minus); font-weight: 600; }
 .row-status.paid { color: var(--plus); font-weight: 600; }
 .contact-avatar { width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; font-weight: 600; font-size: .86rem; letter-spacing: .01em; }
-.avatar-0 { background: #e3f4e9; color: #0d5a2a; }
+.avatar-0 { background: #fff1ea; color: #a83c10; }
 .avatar-1 { background: #e6ecfb; color: #1f3a8a; }
 .avatar-2 { background: #f1e8fb; color: #5b2a91; }
 .avatar-3 { background: #fbeede; color: #7a4a0b; }
@@ -169,7 +170,7 @@ h2 { font-size: 1.1rem; font-weight: 600; letter-spacing: -.02em; }
 .dock a[aria-current="page"] { color: var(--ink); background: var(--chip); }
 .dock a:hover, .dock-search:hover { color: var(--ink); }
 .dock .icon { width: 22px; height: 22px; }
-.fab { width: 48px; height: 48px; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--black); color: #fff; transition: transform .25s var(--spring); }
+.fab { width: 48px; height: 48px; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--accent-fill); color: var(--accent-ink); transition: transform .25s var(--spring); }
 .fab:active { transform: scale(.92); }
 
 .hide-amounts :is(.wallets .wallet-value, .wallet-net strong, .wallet-overdue b, .claim-foot, .history-total, .detail-history li strong, .pay-left, .pay-balance small, .balance-figure span:last-child, .duo-pill strong, .row-amount, .dc-amount, .banner-copy p, .chip b, .detail-amount, .detail-summary p, .pay-amount b) { filter: blur(12px); user-select: none; }
@@ -240,7 +241,7 @@ dialog::before { content: ""; display: block; width: 38px; height: 4px; margin: 
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .pair .button { min-height: 50px; font-size: .9rem; padding: 0 12px; }
 .form-error { padding: 12px 16px; border-radius: 18px; background: rgba(179, 38, 30, .1); color: var(--minus); font-size: .88rem; }
-.form-error.success { background: rgba(44, 122, 23, .12); color: var(--plus); }
+.form-error.success { background: rgba(239, 106, 58, .14); color: var(--plus); }
 
 .detail-top { margin: 4px 2px 14px; }
 .detail-top p { color: var(--muted); font-size: .86rem; }
@@ -376,7 +377,7 @@ dialog::before { content: ""; display: block; width: 38px; height: 4px; margin: 
 .workshop-meta dt { font-size: .86rem; color: var(--ink2); }
 .workshop-meta dd { margin: 0; font-weight: 700; }
 .workshop-check { display: flex; align-items: center; gap: 8px; min-height: 44px; }
-.workshop-check input { width: 18px; height: 18px; accent-color: var(--plus); }
+.workshop-check input { width: 18px; height: 18px; accent-color: var(--accent); }
 .detail-tools { display: flex; flex-wrap: wrap; gap: 0 14px; }
 .workshop-details { display: inline-block; min-height: 44px; margin-top: 8px; }
 .ledger-tools { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
