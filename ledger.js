@@ -908,10 +908,17 @@ function callContact() {
 }
 
 function renderRepairDemo() {
-  byId('repair-demo-balance').textContent = t('Balance {amount}', { amount: money(outstanding(guidedRepair)) });
   const paid = guidedRepair.payments.length > 1;
-  document.querySelector('[data-action="repair-demo-payment"]').disabled = paid;
-  document.querySelector('[data-action="repair-demo-reset"]').hidden = !paid && byId('repair-demo-reminder').hidden;
+  const payment = document.querySelector('[data-action="repair-demo-payment"]');
+  const reminder = document.querySelector('[data-action="repair-demo-reminder"]');
+  const expanded = !byId('repair-demo-reminder').hidden;
+  byId('demo-payment-row').hidden = !paid;
+  byId('repair-demo-balance').textContent = money(outstanding(guidedRepair));
+  payment.disabled = paid;
+  payment.textContent = paid ? 'KES 2,000 recorded' : 'Record KES 2,000 payment';
+  reminder.setAttribute('aria-expanded', String(expanded));
+  reminder.querySelector('span').textContent = expanded ? 'Hide reminder' : 'Preview reminder';
+  document.querySelector('[data-action="repair-demo-reset"]').hidden = !paid && !expanded;
   byId('repair-demo-message').textContent = reminderMessage(guidedRepair, demoBusiness);
 }
 
@@ -1113,7 +1120,7 @@ const clickActions = {
     guidedRepair.payments.push({ cents: 200000 });
     renderRepairDemo();
   },
-  'repair-demo-reminder': () => { byId('repair-demo-reminder').hidden = false; renderRepairDemo(); },
+  'repair-demo-reminder': () => { const draft = byId('repair-demo-reminder'); draft.hidden = !draft.hidden; renderRepairDemo(); },
   'repair-demo-reset': () => { guidedRepair = sampleRepair(); byId('repair-demo-reminder').hidden = true; renderRepairDemo(); },
   close: () => dialog.close(),
   detail: (button) => showDetail(entries.find((entry) => entry.id === button.dataset.entry)),
