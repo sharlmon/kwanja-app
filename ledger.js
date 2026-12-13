@@ -1438,6 +1438,7 @@ function resetOtp(focus = true) {
 
 welcome.addEventListener('input', (event) => { if (event.target.id === 'otp-input') otpChanged(); });
 welcome.addEventListener('focusin', (event) => { if (event.target.id === 'otp-input') renderOtpSlots(); });
+welcome.addEventListener('click', (event) => { if (event.target.id === 'otp-input') event.target.setSelectionRange(6, 6); });
 welcome.addEventListener('focusout', (event) => { if (event.target.id === 'otp-input') renderOtpSlots(); });
 
 function showCodeStep(email, nextChallenge) {
@@ -1587,13 +1588,6 @@ Object.assign(clickActions, {
     showStep('email');
   },
   resend: resendCode,
-  'otp-key': (button) => {
-    if (verifying || resending) return;
-    const input = otpInput();
-    input.value = button.dataset.key === 'del' ? input.value.slice(0, -1) : (input.value + button.dataset.key).slice(0, 6);
-    otpChanged();
-    input.focus({ preventScroll: true });
-  },
 });
 
 welcome.addEventListener('submit', async (event) => {
