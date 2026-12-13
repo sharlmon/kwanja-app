@@ -21,7 +21,7 @@ const numberFormat = new Intl.NumberFormat('en-KE');
 const decimalFormat = new Intl.NumberFormat('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const directions = { receivable: 'Owed to you', payable: 'You owe' };
 const entryKinds = { repair: 'Repair', device_sale: 'Device sale', parts: 'Parts', other: 'Other' };
-const pageTitles = { overview: 'Overview', ledger: 'Ledger', contacts: 'Contacts', settings: 'Settings', history: 'History', closing: 'Close the day' };
+const pageTitles = { overview: 'Overview', ledger: 'Ledger', contacts: 'Contacts', settings: 'Settings', history: 'History', closing: 'Close the day', notifications: 'Email reports' };
 const escape = (value) => String(value).replace(/[&<>"']/g, (char) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 })[char]);
@@ -115,8 +115,9 @@ let returnFocus;
 const dialog = byId('dialog');
 const dialogContent = byId('dialog-content');
 
-function notify(message) {
+function notify(message, done = false) {
   clearTimeout(toastTimeout);
+  byId('toast').classList.toggle('done', done);
   byId('toast').textContent = t(message);
   toastTimeout = setTimeout(() => { byId('toast').textContent = ''; }, 3400);
 }
@@ -328,6 +329,7 @@ function renderOverview() {
 
 // Today's business. Shown only when the server offers the finance records; all sums come from it.
 let financeReady = false;
+let emailReady = false;
 let dayPeriod = 'today';
 let dayRange = null;
 let dayItems = [];
@@ -437,7 +439,7 @@ function showDayDates() {
 function route() {
   const [page, filter] = location.hash.slice(1).split('/');
   const selectedFilter = ['receivable', 'payable', 'paid'].includes(filter) || (filter === 'followup' && workshopLedger) ? filter : 'all';
-  const offered = Object.hasOwn(pageTitles, page) && byId(`${page}-view`) && (financeReady || (page !== 'history' && page !== 'closing'));
+  const offered = Object.hasOwn(pageTitles, page) && byId(`${page}-view`) && (financeReady || (page !== 'history' && page !== 'closing')) && (emailReady || page !== 'notifications');
   return { page: offered ? page : 'overview', filter: selectedFilter };
 }
 
@@ -579,10 +581,13 @@ function render() {
   if (page === 'contacts') renderContacts();
   if (page === 'history' && apiReady) renderHistory();
   if (page === 'closing' && apiReady) renderClosing();
+  if (page === 'notifications' && apiReady) renderNotifications();
 }
 
-function showDialog(title, content, focusSelector) {
+function showDialog(title, content, focusSelector, kind = '') {
   if (!dialog.open) returnFocus = document.activeElement;
+  dialog.className = kind;
+  dialog.querySelector('.discard-bar')?.remove();
   byId('dialog-title').textContent = title;
   dialogContent.innerHTML = content;
   if (!dialog.open) dialog.showModal();
@@ -813,6 +818,7 @@ function setPayAmount(value) {
   const form = dialogContent.querySelector('[data-form=payment]');
   if (!form) return;
   form.elements.amount.value = value;
+  form.dataset.dirty = 'true';
   const display = form.querySelector('.pay-amount');
   const label = digitsLabel(value);
   display.querySelector('b').textContent = label;
@@ -850,11 +856,11 @@ function showPayment(amount = '', reference = '') {
     <div class="pay-balance"><span class="pay-balance-icon">${icon('wallet')}</span><span><strong>${t('Balance')}</strong><small>${money(remaining)}</small></span><button type="button" data-action="chip" data-amount="${remaining / 100}">${t('Pay full')}</button></div>
     <div class="numpad">${['1', '2', '3', '4', '5', '6', '7', '8', '9', '000', '0'].map((key) => html`<button type="button" data-action="key" data-key="${key}">${key}</button>`).join('')}<button type="button" data-action="key" data-key="del" aria-label="Delete last digit">${icon('back')}</button></div>
     ${financeReady ? choices('Payment method', 'method', payMethods, reference ? 'mpesa' : '') : ''}
-    <p class="form-error" role="alert" hidden></p>
-    <button class="button primary" type="submit">${t('Record payment')}</button>
     <div class="pay-links"><button type="button" data-action="sms">${mpesaLogo}${t('Paste M-Pesa SMS')}</button><button type="button" data-action="back">${t('Back')}</button></div>
     <details class="ref"><summary>${t('Add M-Pesa reference')}</summary>${field('Reference', html`<input name="reference" maxlength="40" value="${escape(reference)}" placeholder="e.g. confirmation code">`)}</details>
-  </form>`);
+    <div class="form-foot"><p class="form-error" role="alert" hidden></p><button class="button primary" type="submit">${t('Record payment')}</button></div>
+  </form>`, '', 'float');
+  if (amount) dialogContent.querySelector('form').dataset.dirty = 'true';
 }
 
 function showSms() {
@@ -903,6 +909,25 @@ function showFollowUp() {
     <p class="form-error" role="alert" hidden></p>
     <div class="form-actions"><button class="button primary" type="submit">Save details</button><button class="button" type="button" data-action="back">Back</button></div>
   </form>`, '[name=phone]');
+}
+
+function unsavedForm() {
+  return dialog.classList.contains('float') && Boolean(dialogContent.querySelector('form[data-dirty]'));
+}
+
+function askDiscard() {
+  if (!dialog.querySelector('.discard-bar')) {
+    const what = dialogContent.querySelector('form').dataset.form;
+    dialog.querySelector('.dialog-heading').insertAdjacentHTML('beforeend', `<div class="discard-bar" role="alert"><b>Discard this ${what}?</b><button type="button" data-action="keep-editing">Keep editing</button><button type="button" data-action="discard">Discard</button></div>`);
+  }
+  dialog.scrollTop = 0;
+  dialog.querySelector('[data-action="keep-editing"]').focus();
+}
+
+function requestClose() {
+  if (dialog.querySelector('form[data-busy]')) return;
+  if (unsavedForm()) askDiscard();
+  else dialog.close();
 }
 
 function showError(form, message) {
@@ -1246,6 +1271,7 @@ function showShopMenu() {
     </div>
     <h3>Account &amp; help</h3>
     <div>
+      ${emailReady ? item('send', 'Email reports', '#notifications') : ''}
       ${item('settings', 'Settings', '#settings')}
       ${item('play', 'Take a quick tour', 'walkthrough')}
     </div>
@@ -1273,6 +1299,7 @@ const typedCents = (value) => amountToCents(String(value || '').replace(/[,\s]/g
 function showQuickAdd() {
   if (!apiReady) return;
   const option = (action, tone, name, title, hint) => html`<button type="button" data-action="${action}"><span class="tool-icon ${tone}">${icon(name)}</span><span><strong>${title}</strong><small>${hint}</small></span></button>`;
+  const fab = document.querySelector('.dock .fab').getBoundingClientRect();
   showDialog('Record', html`<div class="quick-add">
     ${option('new-sale', 'blue', 'plus', 'Sale', 'A repair, device or accessory')}
     ${option('new-expense', 'orange', 'out', 'Expense', 'Stock, rent, transport and more')}
@@ -1280,14 +1307,16 @@ function showQuickAdd() {
     ${option('new', '', 'ledger', 'Old debt or bill', 'Money owed that is not a new sale')}
     ${option('money-sms', 'green', 'files', 'Paste M-Pesa SMS', 'Fill in the amount and code for me')}
     ${option('new-transfer', '', 'repeat', 'Move money', 'Between cash, M-Pesa and bank')}
-  </div>`);
+  </div><button type="button" class="quick-close" data-action="close" aria-label="Close">${icon('plus')}</button>`, '[data-action="new-sale"]', 'plus-menu');
+  dialog.style.setProperty('--fab-bottom', `${Math.max(Math.round(innerHeight - fab.bottom), 12)}px`);
+  dialog.style.setProperty('--fab-middle', `${Math.round(fab.left + fab.width / 2)}px`);
 }
 
 function showSale(preset = {}) {
   showDialog('New sale', html`<form class="form record" data-form="sale" data-source="${preset.reference ? 'sms' : 'manual'}">
     ${amountField(preset.amount)}
-    ${categoryField('What was it?', saleCategories)}
-    ${choices('Payment', 'paid', [['all', 'Paid in full'], ['part', 'Partial'], ['later', 'On credit']], 'all')}
+    ${categoryField('What did you sell?', saleCategories)}
+    ${choices('Payment status', 'paid', [['all', 'Paid in full'], ['part', 'Partial'], ['later', 'On credit']], 'all')}
     <div data-show="paid=part" hidden>${textInput('part', 'Amount paid now', '', 'inputmode="decimal"')}</div>
     <dl class="live-sum" data-show="paid=part,later" hidden aria-live="polite"></dl>
     <div data-slot="needed"></div>
@@ -1304,8 +1333,9 @@ function showSale(preset = {}) {
       ${textInput('reference', 'M-Pesa code', preset.reference || '', 'maxlength="40"')}
       ${textInput('date', 'Date of sale', localDate(), `type="date" max="${localDate()}"`)}
     </details>
-    ${formEnd('Save sale')}</form>`, '[name=amount]');
+    <div class="form-foot">${formEnd('Save sale')}</div></form>`, '[name=amount]', 'float');
   syncRecordForm(dialogContent.querySelector('form'));
+  if (preset.amount) dialogContent.querySelector('form').dataset.dirty = 'true';
 }
 
 function showExpense(preset = {}) {
@@ -1319,7 +1349,8 @@ function showExpense(preset = {}) {
       ${textInput('reference', 'M-Pesa code', preset.reference || '', 'maxlength="40"')}
       ${textInput('date', 'Date paid', localDate(), `type="date" max="${localDate()}"`)}
     </details>
-    ${formEnd('Save expense')}</form>`, '[name=amount]');
+    <div class="form-foot">${formEnd('Save expense')}</div></form>`, '[name=amount]', 'float');
+  if (preset.amount) dialogContent.querySelector('form').dataset.dirty = 'true';
 }
 
 function showTransfer() {
@@ -1374,6 +1405,7 @@ async function refreshAfterMoney(message) {
   dialog.close();
   try {
     saveLedger(await (await api('/entries')).json(), message);
+    byId('toast').classList.add('done');
   } catch {
     notify('Saved. Reload to see the latest balances.');
   }
@@ -1683,6 +1715,62 @@ byId('history-view').addEventListener('change', (event) => {
     renderHistory();
   }
 });
+// Email reports. Each change saves at once; the server decides the address.
+const reportKinds = [['daily', 'Daily summary', 'Each evening'], ['weekly', 'Weekly summary', 'Monday morning'], ['monthly', 'Monthly summary', 'On the 1st'], ['overdue', 'Overdue balances', 'Monday morning, only if any']];
+const reportChoices = [['show_amounts', 'Show amounts in emails', 'Off: the email only says a report is ready'], ['quiet_days', 'Send on days with no activity', 'Daily summary']];
+let reportSettings = null;
+
+const toggleRow = ([key, label, hint]) => html`<button class="set-row" type="button" data-action="report-toggle" data-key="${key}" aria-pressed="${String(reportSettings[key])}"><span class="set-copy"><b>${label}</b><small>${hint}</small></span><span class="set-switch" aria-hidden="true"></span></button>`;
+
+function paintNotifications(focusKey) {
+  const body = byId('notifications-body');
+  const { email, days, send_time: time } = reportSettings;
+  body.innerHTML = html`<p class="report-to">${email ? html`Sent to <b>${escape(email)}</b>` : 'Sign out and in again so Kwanja can confirm your email address.'}</p>
+    <div class="set-group"><h2>Reports</h2><div class="set-list">${reportKinds.map(toggleRow).join('')}</div></div>
+    ${reportSettings.daily ? html`<div class="set-group"><h2>Daily summary</h2>
+      <label class="report-time">Send at<input type="time" id="report-time" value="${escape(time)}" required></label>
+      <fieldset class="choice report-days"><legend>On these days</legend><div>${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((name, index) => html`<label><input type="checkbox" name="report-day" value="${index}"${days[index] === '1' ? ' checked' : ''}><span>${name}</span></label>`).join('')}</div></fieldset>
+    </div>` : ''}
+    <div class="set-group"><h2>Privacy</h2><div class="set-list">${reportChoices.map(toggleRow).join('')}</div></div>
+    <p class="report-note">Times are Nairobi time. Every report has a link to stop it.</p>`;
+  if (focusKey) body.querySelector(`[data-key="${focusKey}"]`)?.focus();
+}
+
+async function renderNotifications() {
+  const body = byId('notifications-body');
+  if (!reportSettings) body.innerHTML = empty('Loading…');
+  try {
+    reportSettings = await (await api('/notifications')).json();
+    paintNotifications();
+  } catch (error) {
+    reportSettings = null;
+    body.innerHTML = html`<p class="empty">${escape(error.message)}</p>`;
+  }
+}
+
+async function saveNotifications(changes, focusKey) {
+  const before = reportSettings;
+  const { email, ...values } = { ...before, ...changes };
+  reportSettings = { email, ...values };
+  paintNotifications(focusKey);
+  try {
+    reportSettings = await (await api('/notifications', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(values) })).json();
+    notify('Saved.');
+  } catch (error) {
+    reportSettings = before;
+    paintNotifications(focusKey);
+    notify(error.message);
+  }
+}
+
+byId('notifications-view').addEventListener('change', (event) => {
+  if (event.target.id === 'report-time' && event.target.value) saveNotifications({ send_time: event.target.value });
+  if (event.target.name === 'report-day') {
+    const picked = new Set([...byId('notifications-view').querySelectorAll('[name="report-day"]:checked')].map((input) => input.value));
+    saveNotifications({ days: Array.from({ length: 7 }, (_, day) => (picked.has(String(day)) ? '1' : '0')).join('') });
+  }
+});
+
 byId('closing-view').addEventListener('input', updateTill);
 byId('closing-view').addEventListener('change', (event) => {
   if (event.target.id === 'closing-date' && event.target.value) { closingDay = event.target.value; renderClosing(); }
@@ -1694,6 +1782,7 @@ byId('closing-view').addEventListener('submit', (event) => {
 
 const clickActions = {
   'history-export': exportHistory,
+  'report-toggle': (button) => saveNotifications({ [button.dataset.key]: !reportSettings[button.dataset.key] }, button.dataset.key),
   'reopen-day': reopenDay,
   'new-sale': () => showSale(),
   'new-expense': () => showExpense(),
@@ -1772,7 +1861,12 @@ const clickActions = {
   },
   'repair-demo-reminder': () => { const draft = byId('repair-demo-reminder'); draft.hidden = !draft.hidden; renderRepairDemo(); },
   'repair-demo-reset': () => { guidedRepair = sampleRepair(); byId('repair-demo-reminder').hidden = true; renderRepairDemo(); },
-  close: () => dialog.close(),
+  close: requestClose,
+  discard: () => dialog.close(),
+  'keep-editing': () => {
+    dialog.querySelector('.discard-bar').remove();
+    (dialogContent.querySelector('[name="amount"]:not([type="hidden"])') || byId('dialog-title')).focus();
+  },
   detail: (button) => showDetail(entries.find((entry) => entry.id === button.dataset.entry)),
   payment: () => showPayment(),
   reminder: showReminder,
@@ -2044,6 +2138,7 @@ async function bootApi() {
     const config = await (await api('/config')).json();
     workshopLedger = config.workshop_ledger === true;
     financeReady = config.finance === true;
+    emailReady = config.email === true;
     if (config.auth === 'demo') {
       authMode = 'demo';
       if (isWorkspaceRoute()) return finishDemo();
@@ -2088,6 +2183,7 @@ async function leaveSession({ expired = false } = {}) {
     }
   }
   entries = [];
+  reportSettings = null;
   apiReady = false;
   if (dialog.open) dialog.close();
   byId('search').value = '';
@@ -2436,12 +2532,14 @@ dialog.addEventListener('submit', (event) => {
 });
 
 dialog.addEventListener('input', (event) => {
+  if (dialog.classList.contains('float') && event.target.form) event.target.form.dataset.dirty = 'true';
   const form = event.target.closest('form[data-form="sale"]');
   if (form) updateSaleSums(form);
 });
 
 dialog.addEventListener('change', (event) => {
   const recordForm = event.target.closest('form.record');
+  if (dialog.classList.contains('float') && event.target.form) event.target.form.dataset.dirty = 'true';
   if (recordForm) syncRecordForm(recordForm);
   if (event.target.closest('.choice')) { const note = event.target.form.querySelector('.form-error'); if (note) note.hidden = true; }
   const direction = event.target;
@@ -2508,6 +2606,21 @@ dialog.addEventListener('keydown', (event) => {
 
 dialog.addEventListener('cancel', (event) => {
   if (dialog.querySelector('form[data-busy]')) event.preventDefault();
+  else if (unsavedForm()) {
+    event.preventDefault();
+    askDiscard();
+  }
+});
+
+// A tap outside closes the floating card and the + menu.
+dialog.addEventListener('click', (event) => {
+  if (dialog.classList.contains('plus-menu')) {
+    if (!event.target.closest('button')) dialog.close();
+    return;
+  }
+  if (!dialog.classList.contains('float') || event.target !== dialog) return;
+  const box = dialog.getBoundingClientRect();
+  if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) requestClose();
 });
 
 dialog.addEventListener('close', () => {
@@ -2580,6 +2693,8 @@ byId('ledger-search').addEventListener('submit', (event) => {
   const matches = byId('ledger-list').querySelectorAll('.search-results [data-entry]');
   if (matches.length === 1) matches[0].click();
 });
+// The keyboard shrinks the visible area; the floating card must stay inside it.
+window.visualViewport?.addEventListener('resize', () => document.documentElement.style.setProperty('--visible-height', `${window.visualViewport.height}px`));
 window.addEventListener('hashchange', () => {
   if (publicHashes.has(location.hash) || ['#signup', '#login'].includes(location.hash) || !welcome.hidden) {
     publicRoute();

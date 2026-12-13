@@ -702,3 +702,62 @@ button.money-row:last-child { border-bottom: 0; }
 .verdict.short { background: #ffe9e1; color: #8f2a1c; }
 .verdict.over { background: #fff0cf; color: #6f4600; }
 .close-note { margin: 10px 0 0; padding: 12px 14px; border-radius: 16px; background: #fff0cf; color: #6f4600; font-size: .86rem; }
+
+/* Email reports */
+.report-to, .report-note { margin: 8px 6px; color: var(--muted); font-size: .9rem; overflow-wrap: anywhere; }
+.report-time { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin: 0 6px 12px; font-weight: 600; }
+.report-time input { min-height: 44px; padding: 0 12px; border: 0; border-radius: 14px; background: var(--card); color: var(--ink); font: inherit; }
+.report-days { margin: 0 6px; }
+
+/* The floating card and the + menu. Other dialogs stay as sheets. */
+.dialog-heading { flex-wrap: wrap; }
+.discard-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: 100%; padding: 10px 14px; border-radius: 18px; background: #fff1d6; }
+.discard-bar b { flex: 1 1 100%; font-size: .9rem; }
+.discard-bar button { flex: 1; min-height: 44px; padding: 0 14px; border: 0; border-radius: 99px; background: var(--white); color: var(--ink); font-weight: 700; }
+
+dialog.float { width: min(calc(100% - 24px), 480px); max-height: calc(var(--visible-height, 100dvh) - 24px); margin: auto; padding: 0 18px; border-radius: 28px; box-shadow: 0 30px 70px -20px rgba(17, 26, 51, .45); scroll-padding-block: 76px 130px; }
+dialog.float[open] { animation: float-in .24s var(--ease); }
+dialog.float::before, dialog.plus-menu::before { display: none; }
+dialog.float .dialog-heading { top: 0; padding-top: 12px; }
+dialog.float .form-foot { position: sticky; z-index: 1; bottom: 0; display: grid; gap: 8px; margin: 0 -18px; padding: 10px 18px 16px; border-top: 1px solid var(--line); background: var(--white); }
+dialog.float .categories > .choice:first-child > div { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+dialog.float .categories > .choice:first-child span, dialog.float .more-choice { width: 100%; min-height: 48px; border-radius: 16px; }
+dialog.float fieldset:has([name="paid"]) > div, dialog.float fieldset:has([name="method"]) > div { flex-wrap: nowrap; gap: 0; padding: 4px; border-radius: 18px; background: var(--card); }
+dialog.float fieldset:has([name="paid"]) label, dialog.float fieldset:has([name="method"]) label { flex: 1 1 auto; }
+dialog.float fieldset:has([name="paid"]) span, dialog.float fieldset:has([name="method"]) span { padding: 0 4px; border-radius: 14px; background: none; text-align: center; }
+dialog.float fieldset:has([name="paid"]) input:checked + span, dialog.float fieldset:has([name="method"]) input:checked + span { background: var(--black); }
+dialog.float .choice span { transition: background-color .16s, color .16s, transform .1s; }
+dialog.float .choice input:active + span { transform: scale(.96); }
+dialog.float [data-show]:not([hidden]) { animation: ddIn .2s var(--ease); }
+
+dialog.plus-menu { width: 100%; max-width: 100%; height: 100%; max-height: 100%; margin: 0; padding: 0; border-radius: 0; background: transparent; box-shadow: none; overflow: hidden; }
+dialog.plus-menu[open] { animation: none; }
+dialog.plus-menu .dialog-heading { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+dialog.plus-menu .quick-add { position: fixed; left: clamp(12px, calc(var(--fab-middle) - 170px), calc(100% - 352px)); bottom: calc(var(--fab-bottom) + 62px); width: min(340px, calc(100% - 24px)); max-height: calc(100% - var(--fab-bottom) - 76px); gap: 2px; padding: 8px; border-radius: 28px; background: var(--white); box-shadow: 0 24px 50px -18px rgba(17, 26, 51, .5); overflow: auto; }
+dialog.plus-menu .quick-add button { min-height: 58px; padding: 8px 10px; background: transparent; animation: quick-up .2s var(--ease) backwards; }
+dialog.plus-menu .quick-add button:is(:hover, :focus-visible) { background: var(--card); }
+dialog.plus-menu .quick-add button:nth-child(5) { animation-delay: 20ms; }
+dialog.plus-menu .quick-add button:nth-child(4) { animation-delay: 40ms; }
+dialog.plus-menu .quick-add button:nth-child(3) { animation-delay: 60ms; }
+dialog.plus-menu .quick-add button:nth-child(2) { animation-delay: 80ms; }
+dialog.plus-menu .quick-add button:nth-child(1) { animation-delay: 100ms; }
+.quick-close { position: fixed; left: calc(var(--fab-middle) - 24px); bottom: var(--fab-bottom); width: 48px; height: 48px; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--accent-fill); color: var(--accent-ink); }
+.quick-close .icon { transform: rotate(45deg); animation: quick-turn .2s var(--ease); }
+@media (max-height: 520px) { dialog.plus-menu .quick-add { grid-template-columns: 1fr 1fr; width: min(560px, calc(100% - 24px)); left: max(12px, calc(var(--fab-middle) - 280px)); } dialog.plus-menu .quick-add small { display: none; } }
+
+/* Fading out, where the browser can; elsewhere they simply close. */
+@supports (overlay: auto) {
+  dialog.float, dialog.plus-menu { transition: opacity .16s, scale .16s, overlay .16s allow-discrete, display .16s allow-discrete; }
+  dialog.float:not([open]), dialog.plus-menu:not([open]) { opacity: 0; scale: .97; }
+}
+
+.toast.done::before { content: "✓"; display: inline-grid; place-items: center; width: 22px; height: 22px; margin-right: 10px; border-radius: 50%; background: #0f9d68; color: #fff; font-weight: 700; vertical-align: middle; animation: quick-turn .3s var(--spring); }
+
+@keyframes float-in { from { opacity: 0; transform: translateY(8px) scale(.95); } }
+@keyframes quick-up { from { opacity: 0; transform: translateY(14px); } }
+@keyframes quick-turn { from { transform: rotate(0) scale(.7); } }
+@media (prefers-reduced-motion: reduce) { dialog, dialog *, .toast::before { animation: none !important; transition: none !important; } }
+@media (prefers-reduced-transparency: reduce) { dialog::backdrop { backdrop-filter: none; -webkit-backdrop-filter: none; } }
+dialog.float .form.pay .form-foot { text-align: center; }
+dialog.float .numpad button { min-height: clamp(44px, 5.6dvh, 52px); }
+dialog.float .pay-amount { padding-top: 0; }
