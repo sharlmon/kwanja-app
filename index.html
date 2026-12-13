@@ -13,7 +13,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <link rel="stylesheet" href="ledger.7fe1313e7c3e23ce.css">
-  <link rel="stylesheet" href="public.1f72534e42c4298a.css">
+  <link rel="stylesheet" href="public.74e92a671bd3b1cc.css">
   <script src="config.e29e0d7d06cd27e2.js"></script>
   <script src="ledger.eb6e0f316ef0d2a3.js" defer></script>
 </head>
@@ -157,10 +157,9 @@
             <p class="lede">Record deposits, pickup dates and device sales on credit. See what each customer still owes when they return to your shop.</p>
             <div class="hero-actions"><a class="pill primary large" href="#signup">Create account</a><a class="pill light large" href="#repair-demo">Try a repair demo</a></div>
             <button class="public-demo link" type="button" data-action="skip" hidden>Explore the demo ledger</button>
-            <div class="hero-extras">
-              <button class="pill light public-install" type="button" data-action="install-app" hidden><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Install Kwanja</button>
-            </div>
+            <ul class="hero-facts"><li><svg class="icon" aria-hidden="true"><use href="#i-whatsapp"/></svg>WhatsApp reminders</li><li><svg class="icon" aria-hidden="true"><use href="#i-wallet"/></svg>Reads M-Pesa SMS</li><li><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>CSV export</li></ul>
           </div>
+          <div class="stage">
           <figure class="phone" aria-label="Example ledger showing customer and supplier balances">
             <div class="phone-top"><img src="logo/kwanja-mark.svg" alt=""><span>Westlands Device Repair</span><span class="chip">Sample ledger</span></div>
             <div class="hero-balance">
@@ -175,6 +174,7 @@
             <div class="phone-dock" aria-hidden="true"><span><svg class="icon" aria-hidden="true"><use href="#i-home"/></svg></span><span><svg class="icon" aria-hidden="true"><use href="#i-ledger"/></svg></span><span class="phone-fab"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></span><span><svg class="icon" aria-hidden="true"><use href="#i-people"/></svg></span><span><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg></span></div>
             <figcaption><svg class="icon" aria-hidden="true"><use href="#i-whatsapp"/></svg>Review a reminder before sending it on WhatsApp</figcaption>
           </figure>
+          </div>
         </section>
         <section class="public-width public-section" id="repair-demo" aria-labelledby="repair-demo-title">
           <div class="section-intro"><h2 id="repair-demo-title">Try a repair balance</h2><p class="section-lede">Use a sample job before creating an account.</p></div>
@@ -184,6 +184,7 @@
               <div class="repair-demo-job"><p class="claim-job">Laptop screen replacement</p><span>Amina Mwangi · Job WS-014</span></div>
               <p class="repair-demo-total">KES 8,200 total · KES 2,000 deposit already paid</p>
             </div>
+            <div class="repair-demo-side">
             <p class="repair-demo-balance" id="repair-demo-balance" role="status">Balance KES 6,200</p>
             <div class="hero-actions">
               <button class="pill primary large" type="button" data-action="repair-demo-payment">Record KES 2,000 payment</button>
@@ -191,6 +192,7 @@
               <button class="link" type="button" data-action="repair-demo-reset" hidden>Reset example</button>
             </div>
             <div class="repair-demo-reminder" id="repair-demo-reminder" hidden><strong>WhatsApp draft</strong><p id="repair-demo-message"></p></div>
+            </div>
           </div>
         </section>
         <section class="public-width public-section" id="how-it-works" aria-labelledby="how-heading">
@@ -218,7 +220,7 @@
             <details><summary>Can I download my records?</summary><p>Yes. Export the ledger to CSV for your records or to open in a spreadsheet.</p></details>
           </div>
         </section>
-        <section class="public-width public-cta" aria-labelledby="cta-heading"><h2 id="cta-heading">Record your first repair balance.</h2><a class="pill primary large" href="#signup">Create account</a></section>
+        <section class="public-width public-cta" aria-labelledby="cta-heading"><h2 id="cta-heading">Record your first repair balance.</h2><div class="cta-actions"><a class="pill primary large" href="#signup">Create account</a><button class="pill light public-install" type="button" data-action="install-app" hidden><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Install Kwanja</button></div></section>
       </main>
       <footer class="public-footer"><div class="public-width"><a class="brand" href="#home" aria-label="Kwanja home"><img src="logo/kwanja-lockup.svg" alt="Kwanja"></a><a href="#about">About us</a><a href="#questions">FAQ</a><a href="#login">Log in</a></div></footer>
     </div>
