@@ -1261,7 +1261,8 @@ function showPassword(show) {
 
 function updateEmailScreen(copyOnly = false) {
   const login = authIntent === 'login';
-  const passwords = passwordAuthEnabled();
+  // Show the password box while sign-in is still loading, so it doesn't swap in under the person's fingers.
+  const passwords = passwordAuthEnabled() || (['pending', 'unavailable'].includes(authMode) && window.KWANJA_PASSWORD_AUTH === true);
   const passwordLogin = login && passwords && loginMethod === 'password';
   byId('auth-heading').textContent = t(login ? 'Welcome back' : 'Create your account');
   byId('auth-description').textContent = t(passwordLogin ? 'Enter your email and password.'
@@ -1280,8 +1281,9 @@ function updateEmailScreen(copyOnly = false) {
   byId('auth-password-field').hidden = !passwordLogin;
   password.disabled = !passwordLogin;
   password.required = passwordLogin;
-  password.value = '';
+  if (!passwordLogin) password.value = ''; // keep what was typed while sign-in loaded
   showPassword(false);
+  welcome.querySelector('[data-action="password-recovery"]').disabled = authMode !== 'clerk';
   byId('password-options').hidden = !login || !passwords;
   const providers = byId('auth-providers');
   providers.hidden = authMode !== 'clerk' || !configuredProviders.length;
@@ -1300,6 +1302,7 @@ function publicRoute(focus = true) {
     updateEmailScreen();
     return openWelcome('email', focus);
   }
+  byId('auth-password').value = '';
   const wasAwayFromPublicPage = welcome.hidden || !byId('auth-layout').hidden;
   openWelcome('intro', false);
   if (wasAwayFromPublicPage && focus && publicHashes.has(hash)) {
