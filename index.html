@@ -15,7 +15,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <link rel="stylesheet" href="ledger.879bf31dfea90e43.css">
-  <link rel="stylesheet" href="public.c6c15d1de3ee07d8.css">
+  <link rel="stylesheet" href="public.3d5e2eb61110ac3b.css">
   <script src="config.e29e0d7d06cd27e2.js"></script>
   <script src="ledger.aec533a5e5f458dd.js" defer></script>
 </head>
@@ -55,7 +55,6 @@
       <header class="topbar">
         <a class="brand brand-shop" href="#overview" aria-label="Kwanja overview"><img src="logo/kwanja-mark.svg" alt=""><span id="shop-name">Kwanja</span></a>
         <span class="spacer"></span>
-        <button class="round privacy" id="overview-privacy" type="button" data-action="privacy" aria-pressed="false" aria-label="Hide amounts" hidden><svg class="icon" aria-hidden="true"><use href="#i-eye"/></svg></button>
         <a class="round settings-link" href="#settings" data-nav="settings" aria-label="Settings"><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg></a>
       </header>
 
@@ -66,10 +65,13 @@
         <h1 class="sr-only" id="page-title">Overview</h1>
         <p class="sr-only" id="page-context"></p>
         <section class="wallets" aria-label="Ledger balances">
-          <a class="hero-balance" href="#ledger/receivable">
-            <span class="hero-label">Owed to you</span>
-            <strong class="wallet-value"><small>KES</small><span id="receivable-total"></span></strong>
-          </a>
+          <div class="balance-top">
+            <a class="hero-balance" href="#ledger/receivable">
+              <span class="hero-label">Owed to you</span>
+              <strong class="wallet-value"><small>KES</small><span id="receivable-total"></span></strong>
+            </a>
+            <button class="privacy balance-eye" id="overview-privacy" type="button" data-action="privacy" aria-pressed="false" aria-label="Hide amounts" hidden><svg class="icon" aria-hidden="true"><use href="#i-eye"/></svg></button>
+          </div>
           <p class="hero-chips"><span class="hero-chip" id="receivable-count"></span><span class="wallet-overdue hero-chip" id="overdue-chip" hidden></span></p>
           <div class="quick">
             <button type="button" data-action="new"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg><span>Add debt</span></button>

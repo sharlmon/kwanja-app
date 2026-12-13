@@ -336,3 +336,12 @@ html { scroll-padding-block: calc(80px + env(safe-area-inset-top)) calc(96px + e
 .avatar-1 { background: #dbe4f5; color: #14264f; }
 .avatar-2 { background: #d7f3e8; color: #0b5c43; }
 .avatar-3 { background: #e7e3f4; color: #2d2463; }
+/* hide amounts sits on the balance card, level with its label; a sibling of the link, not inside it */
+.balance-top { position: relative; }
+.balance-top .hero-balance { padding-top: 10px; }
+.balance-top .hero-label { display: grid; place-content: center; min-height: 44px; padding-inline: 44px; }
+.balance-eye { position: absolute; top: 10px; right: 10px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: rgb(255 255 255 / 12%); color: #fff; cursor: pointer; }
+.balance-eye:hover { background: rgb(255 255 255 / 22%); }
+.balance-eye:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
+.balance-eye .icon { width: 20px; height: 20px; }
+.balance-top .wallet-value { margin-top: 6px; }
