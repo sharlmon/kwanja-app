@@ -38,7 +38,7 @@ h1, h2, h3, p { margin: 0; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .skip-link { position: fixed; z-index: 60; top: 12px; left: 12px; padding: 12px; background: var(--ink); color: #fff; border-radius: 12px; transform: translateY(-160%); }
 .skip-link:focus { transform: none; }
-.wallet-value, .wallet-net strong, .row-amount, .dc-amount, .detail-amount, .pay-amount { font-variant-numeric: tabular-nums; }
+.wallet-value, .wallet-net strong, .row-amount, .dc-amount, .detail-amount { font-variant-numeric: tabular-nums; }
 
 .shell { position: relative; max-width: 480px; min-height: 100dvh; margin: 0 auto; background: var(--white); }
 @media (min-width: 560px) { .shell { box-shadow: 0 0 0 1px var(--line); } }
@@ -330,11 +330,6 @@ dialog::before { content: ""; display: block; width: 38px; height: 4px; margin: 
 .pay-to .contact-avatar { width: 34px; height: 34px; font-size: .74rem; }
 .pay-to strong { display: block; font-size: .9rem; font-weight: 600; line-height: 1.2; }
 .pay-to small { display: block; color: var(--muted); font-size: .76rem; }
-.pay-amount { display: flex; justify-content: center; align-items: flex-start; gap: 4px; padding: clamp(8px, 2.5dvh, 26px) 0 0; letter-spacing: -.045em; font-variant-numeric: tabular-nums; }
-.pay-amount span { padding-top: .5em; font-size: 1.15rem; font-weight: 500; letter-spacing: 0; }
-.pay-amount b { font-size: clamp(2.8rem, 15vw, 4rem); line-height: 1.05; font-weight: 600; }
-.pay-amount.empty-amount b { color: rgba(13, 13, 14, .25); }
-.pay-amount.over b { color: var(--minus); }
 .pay-left { color: var(--muted); font-size: .86rem; font-variant-numeric: tabular-nums; }
 .pay-balance { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; margin-top: clamp(4px, 1.5dvh, 16px); padding: 10px 10px 10px 12px; border-radius: 20px; background: var(--card); text-align: left; }
 .pay-balance-icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--black); color: #fff; }
@@ -342,9 +337,6 @@ dialog::before { content: ""; display: block; width: 38px; height: 4px; margin: 
 .pay-balance strong { display: block; font-size: .9rem; font-weight: 600; }
 .pay-balance small { display: block; color: var(--muted); font-size: .8rem; }
 .pay-balance button { min-height: 40px; padding: 0 14px; border: 0; border-radius: 99px; background: var(--white); font-size: .84rem; font-weight: 600; }
-.numpad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; }
-.numpad button { min-height: clamp(44px, 6.4dvh, 58px); display: grid; place-items: center; border: 0; border-radius: 99px; background: transparent; font-size: 1.45rem; font-weight: 500; transition: background .12s, transform .12s var(--spring); }
-.numpad button:active { background: var(--chip); transform: scale(.94); }
 .pay-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 22px; }
 .pay-links button { min-height: 44px; padding: 0 6px; border: 0; background: none; color: var(--ink2); font-size: .88rem; font-weight: 600; }
 .ref summary { padding: 6px 4px; color: var(--muted); font-size: .86rem; font-weight: 600; cursor: pointer; }
@@ -499,11 +491,11 @@ dialog::before { content: ""; display: block; width: 38px; height: 4px; margin: 
 .shell, dialog { overflow-wrap: anywhere; }
 .dialog-heading h2 { max-height: 3.9em; overflow: auto; }
 .claim-foot, .section-head, .date-actions { flex-wrap: wrap; }
-.hero-balance small, .pay-amount span, .contact-avatar { flex: none; }
+.hero-balance small, .contact-avatar { flex: none; }
 .contact-avatar { white-space: nowrap; }
 .hero-balance .wallet-value.long small { font-size: .8rem; }
-.hero-balance small, .pay-amount span { white-space: nowrap; }
-.hero-balance .wallet-value.long, .pay-amount.long b, .detail-amount.long { font-size: clamp(1.4rem, 8vw, 2rem); }
+.hero-balance small { white-space: nowrap; }
+.hero-balance .wallet-value.long, .detail-amount.long { font-size: clamp(1.4rem, 8vw, 2rem); }
 .form, .wallets { grid-template-columns: minmax(0, 1fr); }
 .field-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); align-items: end; }
 .segment { grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); }
@@ -515,8 +507,6 @@ dialog::before { content: ""; display: block; width: 38px; height: 4px; margin: 
 .pay-to { border-radius: 24px; }
 @media (max-height: 780px) {
   .form.pay { gap: 5px; }
-  .numpad button { min-height: 44px; }
-  .pay-amount { padding-top: 8px; }
   .pay-balance { margin-top: 4px; }
 }
 
@@ -527,7 +517,6 @@ dialog::before { content: ""; display: block; width: 38px; height: 4px; margin: 
   .row-side, .follow-record .row-amount, .owe-line .wallet-value { grid-column: 1 / -1; text-align: right; }
   .entry-row.compact { grid-template-columns: minmax(0, 1fr); padding-left: 0; }
   .pay-balance button { grid-column: 1 / -1; }
-  .pay-amount { flex-wrap: wrap; }
 }
 @media (min-width: 960px) {
   .shell { max-width: 1040px; }
@@ -759,8 +748,6 @@ dialog.plus-menu .quick-add button:nth-child(1) { animation-delay: 100ms; }
 @media (prefers-reduced-motion: reduce) { dialog, dialog *, .toast::before { animation: none !important; transition: none !important; } }
 @media (prefers-reduced-transparency: reduce) { dialog::backdrop { backdrop-filter: none; -webkit-backdrop-filter: none; } }
 dialog.float .form.pay .form-foot { text-align: center; }
-dialog.float .numpad button { min-height: clamp(44px, 5.6dvh, 52px); }
-dialog.float .pay-amount { padding-top: 0; }
 
 /* The page behind a floating surface stays where it is. */
 html:has(dialog:is(.float, .drawer, .plus-menu)[open]) { overflow: hidden; }
@@ -895,9 +882,6 @@ dialog.float:not(:has(.form-foot, .slip, .invoice-list, .money-list, .sale-done)
 .end-day .button { width: auto; min-height: 44px; margin: 0; padding: 0 16px; white-space: nowrap; }
 @media (max-width: 360px) { .end-day { grid-template-columns: auto minmax(0, 1fr); } .end-day .button { grid-column: 1 / -1; width: 100%; } }
 .pay-left.over, .live-sum .over dt { color: var(--minus); font-weight: 700; }
-.numpad { grid-template-columns: repeat(12, 1fr); }
-.numpad button { grid-column: span 4; }
-.numpad button:nth-child(n+10) { grid-column: span 3; }
 dialog.float fieldset:has([name="done"]) > div { flex-wrap: wrap; gap: 0; padding: 4px; border-radius: 18px; background: var(--card); }
 dialog.float fieldset:has([name="done"]) label { flex: 1 1 auto; }
 dialog.float fieldset:has([name="done"]) span { padding: 0 4px; border-radius: 14px; background: none; text-align: center; }
@@ -906,3 +890,44 @@ dialog.float fieldset:has([name="done"]) input:checked + span { background: var(
 html.dock-away .shell .dock:not(:focus-within) { translate: 0 calc(100% + 40px); }
 html.scrolled .shell .topbar { padding-block: 2px; background: color-mix(in srgb, var(--white) 94%, transparent); }
 @container (max-width: 300px) { .money-row .tool-icon { display: none; } }
+
+/* The labelled bar: Home, Activity, record, Debts, Insights. */
+.dock { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 1fr; width: min(calc(100% - 24px), 380px); padding: 5px 6px; border-radius: 30px; }
+.dock a { width: 100%; height: 50px; display: grid; place-content: center; justify-items: center; gap: 2px; border-radius: 22px; text-decoration: none; }
+.dock a[hidden] { display: none; }
+.dock a span { font-size: min(.68rem, 12px); font-weight: 600; line-height: 1.1; white-space: nowrap; }
+.shell .dock a { color: #6b6b73; }
+.shell .dock a[aria-current="page"] { color: var(--navy); }
+.dock a, .dock-search { transition: color .2s, background-color .2s; }
+.toast { bottom: calc(100px + env(safe-area-inset-bottom)); }
+#ledger-balances { grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.5rem), 1fr)); gap: 8px; }
+#ledger-balances.wide-values { grid-template-columns: minmax(0, 1fr); }
+#ledger-balances a { align-content: space-between; gap: 8px; min-width: 0; padding: 12px 10px; border-radius: 18px; text-decoration: none; }
+#ledger-balances a[data-tab=contacts] { background: var(--card); color: var(--ink2); }
+#ledger-balances a[data-tab=contacts][aria-current] { background: linear-gradient(130deg, var(--navy-lift), var(--navy)); color: #fff; }
+#ledger-balances span { flex-wrap: wrap; gap: 5px; font-size: .76rem; }
+#ledger-balances .icon { width: 22px; height: 22px; padding: 4px; }
+#ledger-balances strong { overflow-wrap: anywhere; font-size: clamp(.9rem, 3.8vw, 1.15rem); }
+/* Insights */
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: 10px; }
+.stat { display: grid; align-content: start; gap: 4px; padding: 14px; border: 1px solid var(--line); border-radius: 18px; }
+.stat span { color: var(--muted); font-size: .8rem; font-weight: 600; }
+.stat strong { font-size: 1.25rem; font-weight: 650; letter-spacing: -.02em; overflow-wrap: anywhere; }
+.stat small { color: var(--muted); font-size: .74rem; }
+.stat small.good { color: #00714f; }
+.stat small.bad { color: var(--minus); }
+.insight { margin-top: 24px; }
+.insight h2 { margin-bottom: 10px; font-size: 1rem; font-weight: 600; }
+.insight .more { display: inline-block; margin-top: 10px; }
+.chart-note { min-height: 1.4em; margin-bottom: 8px; color: var(--muted); font-size: .84rem; }
+.columns { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2px; height: 150px; }
+.columns button { display: grid; grid-template-rows: minmax(0, 1fr) 1.3em; justify-items: center; min-width: 0; padding: 0; border: 0; border-radius: 6px; background: none; color: var(--muted); }
+.columns i { align-self: end; width: min(100%, 26px); border-radius: 4px 4px 0 0; background: var(--navy-lift); }
+.columns button:is(:hover, .picked) i { background: var(--accent); }
+.columns small { font-size: min(.68rem, 12px); white-space: nowrap; }
+.bars { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.bars li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 10px; font-size: .9rem; }
+.bars b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.bars li > i { grid-column: 1 / -1; height: 8px; border-radius: 4px; background: var(--card); }
+.bars li > i > i { display: block; height: 100%; border-radius: 4px; background: var(--navy-lift); }
+.hide-amounts :is(.columns i, .bars li > i > i) { visibility: hidden; }

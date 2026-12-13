@@ -21,7 +21,7 @@ const numberFormat = new Intl.NumberFormat('en-KE');
 const decimalFormat = new Intl.NumberFormat('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const directions = { receivable: 'Owed to you', payable: 'You owe' };
 const entryKinds = { repair: 'Repair', device_sale: 'Device sale', parts: 'Parts', other: 'Other' };
-const pageTitles = { overview: 'Overview', ledger: 'Ledger', contacts: 'Contacts', settings: 'Settings', history: 'History', closing: 'Close the day', notifications: 'Email reports' };
+const pageTitles = { overview: 'Overview', ledger: 'Debts', contacts: 'Contacts', insights: 'Insights', settings: 'Settings', history: 'Activity', closing: 'Close the day', notifications: 'Email reports' };
 const escape = (value) => String(value).replace(/[&<>"']/g, (char) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 })[char]);
@@ -463,7 +463,7 @@ function showDayDates() {
 function route() {
   const [page, filter] = location.hash.slice(1).split('/');
   const selectedFilter = ['receivable', 'payable', 'paid'].includes(filter) || (filter === 'followup' && workshopLedger) ? filter : 'all';
-  const offered = Object.hasOwn(pageTitles, page) && byId(`${page}-view`) && (financeReady || (page !== 'history' && page !== 'closing')) && (emailReady || page !== 'notifications');
+  const offered = Object.hasOwn(pageTitles, page) && byId(`${page}-view`) && (financeReady || !['history', 'closing', 'insights'].includes(page)) && (emailReady || page !== 'notifications');
   return { page: offered ? page : 'overview', filter: selectedFilter };
 }
 
@@ -496,6 +496,22 @@ function ledgerResults(filter, query, source = sortedEntries()) {
 
 function balanceFor(items, direction) {
   return items.reduce((sum, entry) => sum + (entry.direction === direction ? outstanding(entry) : 0), 0);
+}
+
+// The three tabs at the top of Debts: owed to you, you owe, and the people.
+function paintDebtTabs(page) {
+  const tabs = byId('ledger-balances');
+  byId(`${page}-view`).querySelector('.records-title').after(tabs);
+  const hidden = document.documentElement.classList.contains('hide-amounts');
+  byId('ledger-in').textContent = hidden ? '••••' : money(balanceFor(sortedEntries(), 'receivable'));
+  byId('ledger-out').textContent = hidden ? '••••' : money(balanceFor(sortedEntries(), 'payable'));
+  byId('ledger-people').textContent = new Set(entries.map((entry) => searchText(entry.contact))).size;
+  tabs.hidden = !entries.length;
+  const people = tabs.querySelector('[data-tab="contacts"]');
+  if (page === 'contacts') {
+    people.setAttribute('aria-current', 'true');
+    tabs.querySelectorAll('[data-filter]').forEach((link) => link.removeAttribute('aria-current'));
+  } else people.removeAttribute('aria-current');
 }
 
 function renderLedger() {
@@ -582,9 +598,12 @@ function render() {
   if (overviewPrivacy) overviewPrivacy.hidden = !apiReady || page !== 'overview';
   document.querySelector('.fab').setAttribute('aria-label', financeReady ? 'Record' : 'Add debt');
   document.querySelectorAll('[data-nav]').forEach((link) => {
-    if (link.dataset.nav === page) link.setAttribute('aria-current', 'page');
+    // Contacts is one of the tabs under Debts.
+    if (link.dataset.nav === (page === 'contacts' ? 'ledger' : page)) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
+    if (link.dataset.nav === 'history' || link.dataset.nav === 'insights') link.hidden = !financeReady;
   });
+  if (page === 'ledger' || page === 'contacts') paintDebtTabs(page);
   byId('account').hidden = authMode !== 'clerk' || !clerk?.user;
   byId('account-email').textContent = byId('account').hidden ? t('Demo workspace') : clerk.user.primaryEmailAddress?.emailAddress || '';
   byId('settings-shop').textContent = businessName || 'Kwanja';
@@ -603,6 +622,7 @@ function render() {
   if (dayOn && page === 'overview') renderDay();
   if (page === 'ledger') renderLedger();
   if (page === 'contacts') renderContacts();
+  if (page === 'insights' && apiReady) renderInsights();
   if (page === 'history' && apiReady) renderHistory();
   if (page === 'closing' && apiReady) renderClosing();
   if (page === 'notifications' && apiReady) renderNotifications();
@@ -631,7 +651,7 @@ function walkthroughSteps() {
     ['Print a receipt', 'files', financeReady
       ? 'After saving a sale, tap Generate receipt. Share it on WhatsApp or download it as a PDF.'
       : 'Open a customer’s balance and choose Receipt. Share it on WhatsApp or download it as a PDF.'],
-    ['Make receipts yours', 'settings', 'Open Menu, then Business details, to add your logo, contacts, till number and warranty.'],
+    ['Make receipts yours', 'settings', 'Open Menu, then Business profile, to add your logo, contacts, till number and warranty.'],
     financeReady && ['See the whole story', 'wallet', 'Tap a transaction to see what is paid, what is owed and its payment history. Take a payment or correct a mistake from there.'],
     ['Follow up on a balance', 'whatsapp', workshopLedger
       ? 'Open Menu, then Follow-ups, to see who to chase. Check the WhatsApp message before you send it.'
@@ -845,34 +865,23 @@ function showDetail(entry) {
     ${details.length ? html`<dl class="workshop-meta">${details.map(([label, value]) => html`<div><dt>${t(label)}</dt><dd>${escape(value)}</dd></div>`).join('')}</dl>` : ''}`);
 }
 
-const digitsLabel = (value) => {
-  const [whole, decimals] = String(value).split('.');
-  return `${whole ? numberFormat.format(Number(whole)) : '0'}${decimals === undefined ? '' : `.${decimals}`}`;
-};
+// Show what the typed amount leaves owing, and warn as soon as it is too much.
+function updatePay(form) {
+  const value = form.elements.amount.value.replace(/[,\s]/g, '');
+  const over = amountToCents(value) > outstanding(activeEntry);
+  const note = form.querySelector('.pay-left');
+  note.textContent = leftAfter(value);
+  note.classList.toggle('over', over);
+  form.elements.amount.setAttribute('aria-invalid', String(over));
+  form.querySelector('.form-error').hidden = true;
+}
 
 function setPayAmount(value) {
   const form = dialogContent.querySelector('[data-form=payment]');
   if (!form) return;
   form.elements.amount.value = value;
   form.dataset.dirty = 'true';
-  const display = form.querySelector('.pay-amount');
-  const label = digitsLabel(value);
-  display.querySelector('b').textContent = label;
-  form.querySelector('.pay-left').textContent = leftAfter(value);
-  form.querySelector('.pay-left').classList.toggle('over', amountToCents(value) > outstanding(activeEntry));
-  display.classList.toggle('long', label.length > 8);
-  display.classList.toggle('over', amountToCents(value) > outstanding(activeEntry));
-  display.classList.toggle('empty-amount', !value);
-  form.querySelector('.form-error').hidden = true;
-}
-
-function pressKey(button) {
-  const input = dialogContent.querySelector('[name=amount]');
-  if (input.form.dataset.busy) return;
-  let next = button.dataset.key === 'del' ? input.value.slice(0, -1) : input.value + button.dataset.key;
-  next = next.replace(/^0+(?=\d)/, '');
-  if (next === '.') next = '0.';
-  if (/^\d{0,10}(?:\.\d{0,2})?$/.test(next)) setPayAmount(next);
+  updatePay(form);
 }
 
 const leftAfter = (value) => (amountToCents(value) > outstanding(activeEntry)
@@ -884,19 +893,16 @@ const mpesaLogo = '<img class="mpesa-logo" src="brands/mpesa.svg" alt="" width="
 function showPayment(amount = '', reference = '') {
   const entry = activeEntry;
   const remaining = outstanding(entry);
-  const label = digitsLabel(amount);
   showDialog(t('Record payment'), html`<form class="form pay" data-form="payment">
     <div class="pay-to">${avatar(entry.contact)}<span><strong>${escape(entry.contact)}</strong><small>${escape(entry.job_reference || t(directions[entry.direction]))}</small></span></div>
-    <input type="hidden" name="amount" value="${escape(String(amount))}">
-    <output class="pay-amount${label.length > 8 ? ' long' : ''}${amount ? '' : ' empty-amount'}" aria-live="polite"><span>KES</span><b>${label}</b></output>
-    <p class="pay-left${amountToCents(String(amount)) > remaining ? ' over' : ''}">${leftAfter(amount)}</p>
+    ${amountField(String(amount))}
+    <p class="pay-left${amountToCents(String(amount)) > remaining ? ' over' : ''}" aria-live="polite">${leftAfter(amount)}</p>
     <div class="pay-balance"><span class="pay-balance-icon">${icon('wallet')}</span><span><strong>${t('Balance')}</strong><small>${money(remaining)}</small></span><button type="button" data-action="chip" data-amount="${remaining / 100}">${t('Pay full')}</button></div>
-    <div class="numpad">${['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '000'].map((key) => `<button type="button" data-action="key" data-key="${key}"${key === '.' ? ' aria-label="Decimal point"' : ''}>${key}</button>`).join('')}<button type="button" data-action="key" data-key="del" aria-label="Delete last digit">${icon('back')}</button></div>
     ${financeReady ? choices('Payment method', 'method', payMethods, reference ? 'mpesa' : '') : ''}
     <div class="pay-links"><button type="button" data-action="sms">${mpesaLogo}${t('Paste M-Pesa SMS')}</button><button type="button" data-action="back">${t('Back')}</button></div>
     <details class="ref"><summary>${t('Add M-Pesa reference')}</summary>${field('Reference', html`<input name="reference" maxlength="40" value="${escape(reference)}" placeholder="e.g. confirmation code">`)}</details>
     <div class="form-foot"><p class="form-error" role="alert" hidden></p><button class="button primary" type="submit">${t('Record payment')}</button></div>
-  </form>`, '', 'float');
+  </form>`, '[name=amount]', 'float');
   if (amount) dialogContent.querySelector('form').dataset.dirty = 'true';
 }
 
@@ -1059,7 +1065,7 @@ async function submitFollowUp(form, values) {
 
 async function submitPayment(form, values) {
   const entry = activeEntry;
-  const cents = amountToCents(values.amount);
+  const cents = typedCents(values.amount);
   if (!cents || cents > outstanding(entry)) {
     showError(form, 'Enter an amount up to the remaining balance, with up to two decimal places.');
     return;
@@ -1308,18 +1314,18 @@ function showShopMenu() {
   showDialog('Menu', html`<nav class="drawer-menu" aria-label="Menu">
     <div class="drawer-who"><span aria-hidden="true">${escape(initials)}</span><p><strong>${escape(businessName || 'Kwanja')}</strong><small>${escape(email)}</small></p></div>
     ${group('Business', [
-      item('home', 'Overview', '#overview'),
-      financeReady && item('wallet', 'Transactions', '#history'),
       invoicesReady && item('files', 'Invoices', 'invoices'),
+      item('people', 'Contacts', '#contacts'),
       workshopLedger && item('whatsapp', 'Follow-ups', '#ledger/followup'),
       financeReady && item('check', 'Close the day', '#closing'),
-    ])}
-    ${group('M-Pesa', [financeReady && item('files', 'Paste M-Pesa SMS', 'money-sms')])}
-    ${group('Data', [canImport && item('download', 'Import records', 'import'), item('send', 'Export records', 'export')])}
-    ${group('Account', [
+      financeReady && item('files', 'Paste M-Pesa SMS', 'money-sms'),
       emailReady && item('send', 'Email reports', '#notifications'),
-      authMode === 'clerk' && item('people', 'Account and security', 'account-security'),
-      item('files', 'Business details', 'business'),
+    ])}
+    ${group('Account and tools', [
+      item('wallet', 'Business profile', 'business'),
+      authMode === 'clerk' && item('lock', 'Account and security', 'account-security'),
+      canImport && item('download', 'Import records', 'import'),
+      item('send', 'Export records', 'export'),
       item('settings', 'Settings', '#settings'),
     ])}
     ${group('Support', [item('play', 'Quick tour', 'walkthrough'), authMode === 'clerk' && item('signout', 'Sign out', 'signout')])}
@@ -1830,7 +1836,7 @@ function showSlip(data, goBack, print = false) {
     <div class="printer-wrap waiting"><div class="printer" aria-hidden="true"><i></i></div><div class="feed"><canvas class="slip-canvas" role="img"></canvas></div></div>
     <p class="help">This is exactly what your customer gets.</p>
     ${slip.invoice ? (balance ? '<button class="button" type="button" data-action="invoice-pay">Record payment</button>' : '') : html`<label class="field"><span>What it was for</span><input id="slip-service" maxlength="80" value="${escape(slip.service)}"></label>`}
-    <button class="button" type="button" data-action="slip-business">${shop.saved ? 'Edit business details' : 'Add your business details'}</button>
+    <button class="button" type="button" data-action="slip-business">${shop.saved ? 'Edit business profile' : 'Add your business profile'}</button>
     <label class="check"><input type="checkbox" id="slip-powered"${slip.powered ? ' checked' : ''}><span>Show “Powered by Kwanja”</span></label>
     <div class="form-foot"><button class="button primary" type="button" data-action="slip-share">${icon('whatsapp')}Share on WhatsApp</button>
       <button class="button" type="button" data-action="slip-download">Download PDF</button>${back}</div>
@@ -2007,7 +2013,7 @@ let shopReturn = null;
 function showBusiness(goBack) {
   shopReturn = goBack;
   const input = (name, label, extra) => textInput(name, label, shop[name] || '', extra);
-  showDialog('Business details', html`<form class="form record" data-form="profile">
+  showDialog('Business profile', html`<form class="form record" data-form="profile">
     <p class="help">${profileReady ? 'Shown on every receipt. Leave a box empty to leave it off.' : 'Shown on every receipt. Saved on this phone only for now.'}</p>
     <div class="logo-preview"></div>
     <label class="field"><span>Logo (optional)</span><input type="file" id="shop-logo" accept="image/png,image/jpeg,image/webp"></label>
@@ -2046,7 +2052,7 @@ async function submitProfile(form, values) {
   render();
   byId('shop-name').textContent = businessName || 'Kwanja';
   if (shopReturn) shopReturn(); else dialog.close();
-  notify('Business details saved.');
+  notify('Business profile saved.');
 }
 
 function readSetting(key) {
@@ -2300,6 +2306,84 @@ function exportHistory() {
   downloadCsv(new Blob([[header, ...rows].map((row) => row.map(cell).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' }), `kwanja-transactions-${txnHistory.start}-to-${txnHistory.end}.csv`, 'Transactions exported.');
 }
 
+// Insights: how the business is doing against the period before.
+let insightPeriod = 'week';
+let insightRequest = 0;
+const insightLabels = { today: 'yesterday', week: 'the same days last week', month: 'the same days last month' };
+
+function insightRanges() {
+  const today = localDate();
+  if (insightPeriod === 'today') return { now: [today, today], before: [daysFromToday(-1), daysFromToday(-1)], chart: [daysFromToday(-6), today] };
+  if (insightPeriod === 'week') {
+    const back = (new Date(`${today}T00:00:00`).getDay() + 6) % 7;
+    return { now: [daysFromToday(-back), today], before: [daysFromToday(-back - 7), daysFromToday(-7)], chart: [daysFromToday(-back), today] };
+  }
+  const first = `${today.slice(0, 8)}01`;
+  const last = new Date(`${first}T00:00:00`);
+  last.setDate(0);
+  const sameDay = new Date(last.getFullYear(), last.getMonth(), Math.min(Number(today.slice(8)), last.getDate()));
+  return { now: [first, today], before: [localDate(new Date(last.getFullYear(), last.getMonth(), 1)), localDate(sameDay)], chart: [first, today] };
+}
+
+function insightChange(now, before, goodWhenUp) {
+  const label = insightLabels[insightPeriod];
+  if (now === before) return `<small>Same as ${label}</small>`;
+  if (before <= 0) return `<small>Nothing to compare in ${label}</small>`;
+  const percent = Math.round(Math.abs(now - before) / before * 100);
+  const up = now > before;
+  return `<small class="${up === goodWhenUp ? 'good' : 'bad'}">${up ? '▲' : '▼'} ${percent}% ${up ? 'more' : 'less'} than ${label}</small>`;
+}
+
+// One colour, one measure: the bar shows size, the words beside it carry the value.
+const barRows = (rows, blank) => {
+  const most = Math.max(...rows.map(([, cents]) => cents), 0);
+  return most ? `<ul class="bars">${rows.map(([name, cents]) => `<li><span>${escape(name)}</span><b class="day-money">${money(cents)}</b><i><i style="width:${Math.max(cents / most * 100, cents ? 2 : 0)}%"></i></i></li>`).join('')}</ul>` : empty(blank);
+};
+
+function paintInsights(now, before, items, ranges) {
+  const live = items.filter((item) => !item.correction && !item.reversed && item.flow && !['transfer', 'opening'].includes(item.purpose));
+  const days = [];
+  for (let day = new Date(`${ranges.chart[0]}T00:00:00`); localDate(day) <= ranges.chart[1]; day.setDate(day.getDate() + 1)) days.push(localDate(day));
+  const perDay = days.map((day) => [day, live.filter((item) => item.flow === 'in' && item.date === day).reduce((sum, item) => sum + item.cents, 0)]);
+  const most = Math.max(...perDay.map(([, cents]) => cents), 0);
+  const weekday = (day) => new Intl.DateTimeFormat('en-GB', { weekday: 'short' }).format(new Date(`${day}T00:00:00`));
+  const tickEvery = perDay.length > 10 ? 5 : 1;
+  const spent = new Map();
+  live.filter((item) => item.flow === 'out' && ['expense', 'stock', 'supplier', 'fee'].includes(item.purpose) && item.date >= ranges.now[0])
+    .forEach((item) => { const name = item.category || purposeNames[item.purpose]; spent.set(name, (spent.get(name) || 0) + item.cents); });
+  const tile = (label, cents, previous, goodWhenUp) => `<div class="stat"><span>${label}</span><strong class="day-money">${money(cents)}</strong>${insightChange(cents, previous, goodWhenUp)}</div>`;
+  byId('insights-body').innerHTML = html`
+    <div class="stats">${tile('Sales', now.sales_cents, before.sales_cents, true)}${tile('Money received', now.received_cents, before.received_cents, true)}
+      ${tile('Money spent', now.spent_cents, before.spent_cents, false)}${tile('Net cash flow', now.net_cents, before.net_cents, true)}</div>
+    <section class="insight"><h2>Money received each day</h2>
+      ${most ? `<p class="chart-note" id="chart-note" role="status">${document.documentElement.classList.contains('hide-amounts') ? 'Amounts are hidden.' : 'Tap a bar to see that day.'}</p>
+      <div class="columns">${perDay.map(([day, cents], index) => `<button type="button" data-action="chart-day" data-note="${escape(`${weekday(day)} ${displayDate(day)}: ${money(cents)}`)}" aria-label="${escape(`${weekday(day)} ${displayDate(day)}: ${money(cents)}`)}"><i style="height:${cents ? Math.max(cents / most * 100, 3) : 0}%"></i><small>${tickEvery === 1 ? weekday(day) : index % tickEvery === 0 ? Number(day.slice(8)) : ''}</small></button>`).join('')}</div>` : empty('No money received yet.')}</section>
+    <section class="insight"><h2>Where the money went</h2>${barRows([...spent].sort((a, b) => b[1] - a[1]), 'No expenses recorded.')}</section>
+    <section class="insight"><h2>How you were paid</h2>${barRows(payMethods.map(([key, name]) => [name, now.received_by[key]]), 'No payments received.')}</section>
+    <section class="insight"><h2>Debts</h2>${sumRows([['Old debts collected', money(now.recovered_cents)], ['New credit given', money(now.new_credit_cents)], ['Owed to you now', money(now.receivable_cents)], ['You owe now', money(now.payable_cents)]])}
+      <a class="more" href="#ledger/receivable">See debts</a></section>`;
+}
+
+async function renderInsights() {
+  const ranges = insightRanges();
+  const request = ++insightRequest;
+  byId('insight-periods').querySelectorAll('button').forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.insight === insightPeriod)));
+  const get = async (path, [start, end]) => (await api(`${path}?start=${start}&end=${end}`)).json();
+  try {
+    const [now, before, items] = await Promise.all([get('/overview', ranges.now), get('/overview', ranges.before), get('/transactions', ranges.chart)]);
+    if (request === insightRequest) paintInsights(now, before, items, ranges);
+  } catch (error) {
+    if (request === insightRequest) byId('insights-body').innerHTML = empty(error.message);
+  }
+}
+
+byId('insight-periods').addEventListener('click', (event) => {
+  const button = event.target.closest('[data-insight]');
+  if (!button) return;
+  insightPeriod = button.dataset.insight;
+  renderInsights();
+});
+
 // Closing the day: count the till and compare it with the records.
 let closingDay = '';
 let closingData = null;
@@ -2473,6 +2557,10 @@ byId('closing-view').addEventListener('submit', (event) => {
 });
 
 const clickActions = {
+  'chart-day': (button) => {
+    button.parentElement.querySelectorAll('button').forEach((other) => other.classList.toggle('picked', other === button));
+    if (!document.documentElement.classList.contains('hide-amounts')) byId('chart-note').textContent = button.dataset.note;
+  },
   'close-day': (button) => { closingDay = button.dataset.day; },
   'see-all': () => { const [start, end] = periodRange(); Object.assign(txnHistory, { start, end, kind: 'all', method: 'all', query: '' }); },
   'history-export': exportHistory,
@@ -2551,21 +2639,6 @@ const clickActions = {
     activeEntry = entries.find((entry) => String(entry.id) === button.dataset.entry);
     if (activeEntry) showPayment();
   },
-  'find-entry': () => {
-    if (!apiReady) return;
-    const { page, filter } = route();
-    if (page === 'contacts') {
-      if (entries.length) byId('contact-query').focus();
-      else byId('contacts-list').querySelector('.start-row')?.focus();
-      return;
-    }
-    if (page !== 'ledger' || filter !== 'all') {
-      history.pushState(null, '', '#ledger');
-      render();
-    }
-    if (entries.length) byId('search').focus();
-    else byId('ledger-list').querySelector('.start-row')?.focus();
-  },
   'repeat-entry': () => showNew(activeEntry),
   retry: loadApiLedger,
   'ledger-files': showLedgerFiles,
@@ -2602,7 +2675,6 @@ const clickActions = {
   back: () => showDetail(activeEntry),
   copy: copyReminder,
   privacy: togglePrivacy,
-  key: pressKey,
   chip: (button) => setPayAmount(button.dataset.amount),
   call: callContact,
   'phone-contacts': chooseFromPhone,
@@ -3294,6 +3366,7 @@ function markDirty(form) {
 }
 
 dialog.addEventListener('input', (event) => {
+  if (event.target.name === 'amount' && event.target.form?.dataset.form === 'payment') updatePay(event.target.form);
   if (event.target.id === 'slip-service') { slip.service = event.target.value.trim(); refreshSlip(); }
   if (event.target.id === 'slip-powered') { slip.powered = event.target.checked; keepSetting('kwanja-receipt-powered', slip.powered ? 'yes' : 'no'); refreshSlip(); }
   markDirty(event.target.form);
@@ -3343,12 +3416,6 @@ dialog.addEventListener('click', (event) => {
 });
 
 dialog.addEventListener('keydown', (event) => {
-  if (!event.ctrlKey && !event.metaKey && !event.altKey && !event.target.matches('input, textarea')) {
-    const key = event.key === 'Backspace' ? 'del' : event.key;
-    if (/^(?:[0-9.]|del)$/.test(key)) {
-      if (dialog.querySelector('[data-form="payment"] .numpad')) { event.preventDefault(); pressKey({ dataset: { key } }); return; }
-    }
-  }
   const picker = event.target.closest('.date-picker[open]');
   if (!picker) return;
   if (event.key === 'Escape') {

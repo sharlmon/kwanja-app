@@ -59,7 +59,7 @@ body.is-welcome .shell { display: none; }
 .otp-field { margin-bottom: 16px; }
 /* no extra motion: nothing animates, bobs, slides or springs, and nothing floats over the page except the bottom bar and toasts */
 *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
-.button:active, .pill:active, .public-button:active, .duo-pill:active, .chase:active, .debt-card:active, .numpad button:active, .chips button:active, .auth-provider:active { transform: none; }
+.button:active, .pill:active, .public-button:active, .duo-pill:active, .chase:active, .debt-card:active, .chips button:active, .auth-provider:active { transform: none; }
 .fab:hover, .fab:active, button.coin:hover, button.coin:active, a.wallet-card:active { transform: none; }
 /* buttons: plain rounded rectangles */
 .pill, .public-button { box-shadow: none; }
@@ -441,4 +441,4 @@ html { scroll-padding-block: calc(80px + env(safe-area-inset-top)) calc(96px + e
 }
 /* A spinner that does not turn looks stuck, so it keeps turning, slowly. */
 @media (prefers-reduced-motion: reduce) { html .spinner { animation: spin 2.4s linear infinite !important; } }
-@media (prefers-reduced-motion: no-preference) { .shell .dock { transition: translate .25s var(--ease) !important; } }
+@media (prefers-reduced-motion: no-preference) { .shell .dock { transition: translate .25s var(--ease) !important; } .shell .dock a { transition: color .2s, background-color .2s !important; } }
