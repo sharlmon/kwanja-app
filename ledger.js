@@ -405,7 +405,10 @@ function render() {
     else link.removeAttribute('aria-current');
   });
   byId('account').hidden = authMode !== 'clerk' || !clerk?.user;
-  if (!byId('account').hidden) byId('account-email').textContent = clerk.user.primaryEmailAddress?.emailAddress || '';
+  byId('account-email').textContent = byId('account').hidden ? t('Demo workspace') : clerk.user.primaryEmailAddress?.emailAddress || '';
+  byId('settings-shop').textContent = businessName || 'Kwanja';
+  byId('settings-initials').textContent = (businessName || 'Kwanja').trim().split(/\s+/).slice(0, 2).map((word) => [...word][0]).join('').toUpperCase();
+  byId('settings-import').hidden = !apiMode || !workshopLedger;
   byId('account').querySelector('[data-action="account-security"]').hidden = !passwordAuthEnabled();
   byId('follow-filter').hidden = !workshopLedger;
   byId('import-entry').hidden = !apiMode || !workshopLedger;
@@ -1773,6 +1776,8 @@ function renderPrivacy() {
   const label = t(hidden ? 'Show amounts' : 'Hide amounts');
   document.querySelectorAll('[data-action="privacy"]').forEach((button) => {
     button.setAttribute('aria-pressed', String(hidden));
+    // The settings row keeps its own name; its switch shows the state.
+    if (button.classList.contains('set-row')) return;
     button.setAttribute('aria-label', label);
     const icon = button.querySelector('use');
     if (icon) icon.setAttribute('href', hidden ? '#i-eyeoff' : '#i-eye');
