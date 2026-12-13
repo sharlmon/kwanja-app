@@ -443,3 +443,7 @@ html { scroll-padding-block: calc(80px + env(safe-area-inset-top)) calc(96px + e
 @media (prefers-reduced-motion: reduce) { html .spinner { animation: spin 2.4s linear infinite !important; } }
 @media (prefers-reduced-motion: no-preference) { .shell .dock { transition: translate .25s var(--ease) !important; } .shell .dock a { transition: color .2s, background-color .2s !important; } html .columns i { animation: bar-grow .45s var(--ease) !important; } }
 @keyframes bar-grow { from { transform: scaleY(0); } }
+#features { border-top: 1px solid var(--line); scroll-margin-top: 88px; }
+#features .public-steps { row-gap: 36px; }
+#features .public-steps li > span { background: #e3ecff; color: #1a3f97; }
+@media (max-width: 760px) { #features { max-width: 580px; } #features .public-steps { row-gap: 22px; } }

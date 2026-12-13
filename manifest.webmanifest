@@ -1,7 +1,7 @@
 {
   "name": "Kwanja",
   "short_name": "Kwanja",
-  "description": "Track what customers owe you and get paid.",
+  "description": "Sales, expenses, receipts and debts for your shop.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
