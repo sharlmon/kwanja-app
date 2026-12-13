@@ -10,7 +10,7 @@ body.is-welcome .shell { display: none; }
 .pill { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 0 20px; border: 0; border-radius: 99px; font-weight: 600; font-size: .94rem; text-align: center; transition: transform .18s var(--spring), background .2s; }
 .pill:active { transform: scale(.97); }
 .pill.primary { background: var(--accent-fill); color: var(--accent-ink); }
-.pill.primary:hover { background: #f58b50; }
+.pill.primary:hover { background: #ff7d40; }
 .pill.light { background: var(--white); color: var(--ink); box-shadow: var(--soft); }
 .pill.light:hover { background: #fff; }
 .pill.large { min-height: 54px; padding: 0 26px; font-size: 1rem; }
@@ -142,14 +142,15 @@ a.wallet-card::before, .wallet-card::before { display: none; }
 .public-nav { display: flex; gap: 4px; margin-inline: auto; }
 .public-nav a, .public-login { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 99px; color: var(--ink2); font-size: .92rem; font-weight: 600; }
 .public-nav a:hover, .public-login:hover { background: var(--page2); color: var(--ink); }
-.public-account { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+.public-login { white-space: nowrap; }
+.public-account { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px; margin-left: auto; }
 .public-account .pill { min-height: 44px; padding: 0 18px; font-size: .9rem; }
 
 .public-hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 420px); gap: clamp(32px, 7vw, 96px); align-items: center; padding-block: clamp(28px, 5vw, 72px); }
 .eyebrow { margin: 0; color: var(--muted); font-size: .9rem; font-weight: 600; }
 .hero-copy h1 { margin-top: 12px; font-size: clamp(2.7rem, 6vw, 4.8rem); font-weight: 600; line-height: 1.02; letter-spacing: -.05em; text-wrap: balance; }
 .hero-copy h1:focus { outline: 0; }
-.hero-copy mark { background: none; color: var(--accent); }
+.hero-copy mark { background: none; color: #d45120; }
 .lede { margin-top: 18px; max-width: 44ch; color: var(--muted); font-size: clamp(1.02rem, 1.6vw, 1.18rem); line-height: 1.5; }
 .hero-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 26px; }
 .pill.light { background: var(--card); box-shadow: none; }
@@ -256,7 +257,7 @@ a.wallet-card::before, .wallet-card::before { display: none; }
 .shell .dock a[aria-current="page"] { color: var(--ink); background: var(--chip); }
 
 .shell .topbar { position: sticky; top: max(8px, env(safe-area-inset-top)); z-index: 9; padding: 6px 8px; border-radius: 32px; isolation: isolate; background: var(--glass); box-shadow: var(--glass-edge), var(--glass-shadow); -webkit-backdrop-filter: blur(18px) saturate(2.2); backdrop-filter: blur(18px) saturate(2.2); }
-.shell .topbar .round { background: rgb(255 255 255 / 55%); }
+.shell .topbar .round { flex: none; background: rgb(255 255 255 / 55%); }
 
 .public-header { padding: 8px 0; background: transparent; }
 .public-bar { padding: 7px 8px 7px 14px; border-radius: 32px; isolation: isolate; background: var(--glass); box-shadow: var(--glass-edge), var(--glass-shadow); -webkit-backdrop-filter: blur(18px) saturate(2.2); backdrop-filter: blur(18px) saturate(2.2); }
@@ -278,6 +279,12 @@ a.wallet-card::before, .wallet-card::before { display: none; }
   .toast { background: var(--black); -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 
+/* Keep keyboard focus clear of the floating bars. */
+html { scroll-padding-block: calc(80px + env(safe-area-inset-top)) calc(96px + env(safe-area-inset-bottom)); }
+.otp-slots span { font-size: min(1.6rem, 9vw); }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .shell .dock, .shell .topbar, .public-bar { background: var(--card); }
+}
 /* homepage layout: the product sits on a grey panel, close under the two actions */
 .stage { min-width: 0; padding: clamp(10px, 2.4vw, 22px); border-radius: 44px; background: var(--card); }
 .stage .phone { border: 1px solid var(--line); box-shadow: none; }
@@ -308,3 +315,24 @@ a.wallet-card::before, .wallet-card::before { display: none; }
 .phone figcaption { display: block; text-wrap: balance; }
 .phone figcaption .icon { display: inline-block; margin-right: 6px; vertical-align: -4px; }
 @media (max-width: 440px) { .hero-facts { gap: 6px; } .hero-facts li { padding: 6px 9px; font-size: .74rem; } .hero-facts .icon { width: 13px; height: 13px; } }
+
+/* Premium wallet: navy carries the balance and feature cards, orange marks actions,
+   green is money owed to you and red is money you owe or that is late. */
+:root { --navy: #0c1328; --navy-lift: #1b2a52; --mint: #7ce5bd; }
+.shell, .public-site { background: #f6f7fa; }
+.phone { background: var(--white); }
+.hero-balance { margin-inline: 0; padding: 22px 16px 24px; border-radius: 28px; color: #fff; background: linear-gradient(150deg, var(--navy-lift), var(--navy) 70%); }
+.hero-balance .hero-label, .hero-balance .wallet-value small { color: var(--mint); }
+.hero-balance .wallet-value { color: #fff; }
+.shell .quick :is(button, a), .phone-tiles > span { background: var(--white); box-shadow: 0 0 0 1px #dfe2ec; }
+.quick .icon, .phone-tiles .icon { color: #e25510; }
+.owe-line { background: var(--white); box-shadow: 0 0 0 1px #dfe2ec; }
+.banner, .claim-card, .stage { background: linear-gradient(140deg, var(--navy-lift), var(--navy)); }
+.banner-copy p { color: #b9c2dd; }
+.banner .coin { background: var(--mint); color: var(--navy); }
+.entry-row[data-direction="receivable"] .row-amount { color: #007a55; }
+.entry-row[data-direction="payable"] .row-amount { color: var(--minus); }
+.avatar-0 { background: #ffe1cf; color: #8a2f00; }
+.avatar-1 { background: #dbe4f5; color: #14264f; }
+.avatar-2 { background: #d7f3e8; color: #0b5c43; }
+.avatar-3 { background: #e7e3f4; color: #2d2463; }

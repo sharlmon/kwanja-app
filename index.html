@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; form-action 'self'; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; img-src 'self' data: https://img.clerk.com; script-src 'self' https://star-vervet-8101.clerk.accounts.dev https://challenges.cloudflare.com https://*.protect.clerk.com; connect-src 'self' https://kwanja-api.asudi.tech https://star-vervet-8101.clerk.accounts.dev https://*.protect.clerk.com:* https://clerk-telemetry.com https://*.clerk-telemetry.com; frame-src 'self' https://challenges.cloudflare.com https://*.protect.clerk.com">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#ffffff">
   <title>Kwanja | Tech shop and repair ledger</title>
@@ -12,10 +14,10 @@
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <link rel="stylesheet" href="ledger.841e785e8619d477.css">
-  <link rel="stylesheet" href="public.e30119bd160f3ed9.css">
+  <link rel="stylesheet" href="ledger.cab172f72299b483.css">
+  <link rel="stylesheet" href="public.c6c15d1de3ee07d8.css">
   <script src="config.e29e0d7d06cd27e2.js"></script>
-  <script src="ledger.eb6e0f316ef0d2a3.js" defer></script>
+  <script src="ledger.53ffe4916b56122c.js" defer></script>
 </head>
 <body class="is-welcome">
   <svg xmlns="http://www.w3.org/2000/svg" class="icon-library" aria-hidden="true">
@@ -285,6 +287,7 @@
               <p class="form-error" role="alert" hidden></p>
               <button class="pill primary large block" type="submit">Create my ledger</button>
             </form>
+            <p class="auth-switch"><button class="link" type="button" data-action="signout">Sign out</button></p>
           </div>
           <div class="w-step" data-step="password-setup" hidden>
             <h1 tabindex="-1">Add a password</h1>

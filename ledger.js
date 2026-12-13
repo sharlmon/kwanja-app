@@ -147,6 +147,8 @@ async function authHeaders() {
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
+const rateMessage = 'Too many requests. Please wait a minute and try again.';
+
 async function api(path, options = {}) {
   if (!navigator.onLine) throw new Error('You’re offline. Reconnect and try again.');
   const response = await fetch(`${apiBase}/api${path}`, { ...options, headers: { ...options.headers, ...(await authHeaders()) }, cache: 'no-store' });
@@ -154,6 +156,8 @@ async function api(path, options = {}) {
     await leaveSession({ expired: true });
     throw new Error('Your session has ended. Sign in again.');
   }
+  if (response.status === 429) throw new Error(rateMessage);
+  if (response.status === 413) throw new Error('The selected file is too large.');
   if (!response.ok) {
     const body = await response.json().catch(() => ({}));
     throw new Error(typeof body.detail === 'string' ? body.detail : 'Kwanja could not complete this request.');
@@ -615,6 +619,7 @@ function setPayAmount(value) {
 
 function pressKey(button) {
   const input = dialogContent.querySelector('[name=amount]');
+  if (input.form.dataset.busy) return;
   let next = button.dataset.key === 'del' ? input.value.slice(0, -1) : input.value + button.dataset.key;
   next = next.replace(/^0+(?=\d)/, '');
   if (next === '.') next = '0.';
@@ -789,7 +794,7 @@ async function submitPayment(form, values) {
     dialog.close();
     return;
   }
-  if (reference && entries.some((item) => item.payments.some((payment) => payment.reference.toUpperCase() === reference.toUpperCase()))) {
+  if (reference && entries.some((item) => item.payments.some((payment) => payment.reference?.toUpperCase() === reference.toUpperCase()))) {
     showError(form, 'That payment reference is already in your ledger.');
     return;
   }
@@ -809,13 +814,16 @@ async function submitSms(form, values) {
     showPayment(suggested.cents / 100, suggested.reference);
     return;
   }
-  const amount = values.sms.match(/\b(?:Ksh\.?|KES)\s*(\d[\d,]*(?:\.\d{1,2})?)/i);
-  if (!amount) {
-    showError(form, 'No KES amount found. Check the message or enter the payment manually.');
-    return;
+  // Mirror the API preview in the offline demo. A balance line is not a payment.
+  const match = values.sms.match(/^\s*([A-Z0-9]{10})\s+confirmed\.?\s+(?:you have received\s+)?(?:KES|KSH\.?)\s*((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2})?)\s+(from|sent\s+to|paid\s+to)\b/i);
+  if (!match) return showError(form, 'Use a confirmed M-Pesa payment message or enter the amount manually.');
+  const direction = match[3].toLowerCase() === 'from' ? 'receivable' : 'payable';
+  if (direction !== activeEntry.direction) return showError(form, 'This M-Pesa payment goes in the opposite direction to this debt.');
+  const amount = match[2].replaceAll(',', '');
+  if (!amountToCents(amount) || amountToCents(amount) > 100_000_000_000) {
+    return showError(form, 'The payment amount is outside the supported range.');
   }
-  const reference = values.sms.match(/^\s*([A-Z0-9]{10})\s+confirmed\b/i);
-  showPayment(amount[1].replaceAll(',', ''), reference?.[1].toUpperCase());
+  showPayment(amount, match[1].toUpperCase());
 }
 
 function submitReminder(form, values) {
@@ -956,8 +964,9 @@ async function exportLedger(form, values) {
     const blob = apiMode ? await (await api('/export.csv')).blob() : ledgerCsv(sortedEntries());
     downloadCsv(blob);
     dialog.close();
-  } catch {
-    showError(form, 'Could not export the full ledger. Try again.');
+  } catch (error) {
+    showError(form, error.message === rateMessage
+      ? error.message : 'Could not export the full ledger. Try again.');
   } finally {
     delete form.dataset.busy;
     buttons.forEach((button) => { button.disabled = false; });
@@ -1010,7 +1019,8 @@ const clickActions = {
       history.pushState(null, '', '#ledger');
       render();
     }
-    byId('search').focus();
+    if (entries.length) byId('search').focus();
+    else byId('ledger-list').querySelector('.start-row')?.focus();
   },
   'repeat-entry': () => showNew(activeEntry),
   retry: loadApiLedger,
@@ -1131,6 +1141,7 @@ function openWelcome(step = 'intro', focus = true) {
 
 function hideWelcome() {
   welcome.hidden = true;
+  window.scrollTo(0, 0);
   document.body.classList.remove('is-welcome');
   if (!location.hash || publicHashes.has(location.hash) || ['#login', '#signup'].includes(location.hash)) {
     history.replaceState(null, '', '#overview');
@@ -1438,9 +1449,20 @@ function resetOtp(focus = true) {
   clearTimeout(otpTimer);
   input.value = '';
   renderOtpSlots();
-  if (focus) input.focus({ preventScroll: true });
+  if (focus) {
+    input.focus({ preventScroll: true });
+    input.scrollIntoView({ block: 'nearest' });
+  }
 }
 
+welcome.addEventListener('paste', (event) => {
+  if (event.target.id !== 'otp-input' || event.target.readOnly) return;
+  const digits = event.clipboardData?.getData('text').replace(/\D/g, '');
+  if (digits?.length !== 6) return;
+  event.preventDefault();
+  event.target.value = digits;
+  otpChanged();
+});
 welcome.addEventListener('input', (event) => { if (event.target.id === 'otp-input') otpChanged(); });
 welcome.addEventListener('focusin', (event) => { if (event.target.id === 'otp-input') renderOtpSlots(); });
 welcome.addEventListener('click', (event) => { if (event.target.id === 'otp-input') event.target.setSelectionRange(6, 6); });
@@ -1736,8 +1758,11 @@ dialog.addEventListener('cancel', (event) => {
 });
 
 dialog.addEventListener('close', () => {
+  // Close events arrive on a later frame. Do not steal focus from a new action.
+  if (dialog.open) return;
   stagedImport = '';
   if (dialogContent.querySelector('.walkthrough')) rememberWalkthrough();
+  if (document.activeElement !== document.body && !dialog.contains(document.activeElement)) return;
   const entryId = returnFocus?.dataset.entry;
   const replacement = entryId && [...byId(`${route().page}-view`).querySelectorAll('[data-entry]')].find((element) => element.dataset.entry === entryId);
   (returnFocus?.isConnected ? returnFocus : replacement || byId('main')).focus();
