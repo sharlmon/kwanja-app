@@ -360,3 +360,66 @@ html { scroll-padding-block: calc(80px + env(safe-area-inset-top)) calc(96px + e
 .balance-eye:hover { background: rgb(255 255 255 / 22%); }
 .balance-card :is(.balance-eye, .hero-balance):focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
 .balance-eye .icon { width: 20px; height: 20px; }
+
+/* homepage opening: a plain warm ground, room around the headline, the product floating beside it */
+.public-site { background: #fbf8f5; }
+.public-hero { grid-template-columns: minmax(0, 1fr) minmax(0, 390px); column-gap: clamp(32px, 9vw, 160px); row-gap: 36px; align-items: center; padding-block: clamp(20px, 3vw, 40px); }
+.hero-copy h1 { margin-top: 0; font-size: clamp(2.5rem, 5.2vw, 3.9rem); font-weight: 700; line-height: 1.1; letter-spacing: -.022em; }
+.hero-copy h1 mark { display: block; }
+.lede { max-width: 34ch; margin-top: 20px; }
+.hero-copy .hero-actions { align-items: center; gap: 10px 22px; margin-top: 30px; }
+.hero-actions .pill.primary { gap: 10px; }
+.hero-actions .icon { width: 20px; height: 20px; }
+.hero-play { display: inline-flex; align-items: center; gap: 10px; min-height: 48px; color: var(--ink); font-weight: 600; text-decoration: none; }
+.hero-play span { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--white); box-shadow: 0 0 0 1px var(--line); }
+.hero-play .icon { width: 14px; height: 14px; margin-left: 2px; fill: currentColor; }
+.hero-play:hover { text-decoration: underline; }
+.public-hero .stage { position: relative; justify-self: center; width: fit-content; padding: 0; background: none; }
+.public-hero .phone .entry-row:last-child { border-bottom: 0; }
+.hero-floats { display: none; margin: 0; padding: 0; list-style: none; }
+.hero-floats li { position: absolute; z-index: 2; display: flex; align-items: center; gap: 10px; padding: 10px 16px 10px 12px; border-radius: 18px; background: var(--white); box-shadow: 0 0 0 1px rgb(17 26 51 / 6%), 0 18px 34px -18px rgb(17 26 51 / 45%); white-space: nowrap; font-size: .8rem; line-height: 1.25; color: var(--muted); }
+.hero-floats b { display: block; color: var(--ink); font-size: .92rem; }
+.hero-floats .icon { width: 30px; height: 30px; }
+.hero-floats i { width: 14px; height: 14px; margin: 0 6px; border-radius: 50%; background: var(--accent); }
+.float-paid { top: 112px; left: -140px; }
+.float-remind { bottom: 96px; left: -156px; }
+.float-owed { top: 190px; right: -76px; }
+@media (min-width: 1240px) { .hero-floats { display: block; } }
+.public-hero .hero-facts { grid-column: 1 / -1; justify-content: center; align-items: center; gap: 12px 34px; margin: 0; padding: 18px 0; border-block: 1px solid var(--line); }
+.public-hero .hero-facts li { padding: 0; background: none; color: var(--ink2); font-size: .9rem; }
+.public-hero .hero-facts .icon { width: 20px; height: 20px; }
+@media (max-width: 860px) {
+  .public-hero { grid-template-columns: minmax(0, 1fr); row-gap: 24px; text-align: left; padding-block: 14px 22px; }
+  .hero-copy h1 { font-size: clamp(2.3rem, 10vw, 3.6rem); }
+  .hero-copy .lede { margin: 14px 0 0; }
+  .hero-copy .hero-actions { justify-content: flex-start; margin-top: 22px; }
+  .hero-copy .hero-actions { gap: 10px 14px; }
+  .hero-copy .hero-actions .pill { flex: 0 1 auto; padding-inline: 18px; }
+  .hero-play { gap: 8px; }
+  .hero-play span { width: 32px; height: 32px; }
+  .public-hero .hero-facts { justify-content: flex-start; gap: 10px 22px; }
+}
+/* the top bar stays on one line on small phones */
+@media (max-width: 420px) {
+  .public-bar { gap: 6px; padding-left: 12px; }
+  .public-bar .brand img { height: 24px; }
+  .public-account { gap: 2px; }
+  .public-login { padding: 0 8px; font-size: .86rem; }
+  .public-account .pill { padding: 0 12px; font-size: .84rem; }
+}
+
+/* iPhone frame, at the device's own size (393 x 852 screen, 12 bezel) and scaled to fit */
+.iphone { box-sizing: border-box; width: 417px; padding: 12px; border-radius: 68px; zoom: .76; background: linear-gradient(135deg, #b3a695 0%, #a69a8a 40%, #8f8477 100%); box-shadow: 0 30px 60px -20px rgb(17 26 51 / 40%), 0 2px 6px rgb(0 0 0 / 22%); }
+.iphone-screen { position: relative; display: flex; flex-direction: column; min-height: 852px; overflow: hidden; border-radius: 56px; background: var(--white); box-shadow: 0 0 0 3px #0b0b0d; }
+.iphone-island { position: absolute; top: 12px; left: 50%; z-index: 2; width: 126px; height: 37px; border-radius: 20px; background: #000; transform: translateX(-50%); }
+.iphone-home { position: absolute; bottom: 8px; left: 50%; width: 134px; height: 5px; border-radius: 3px; background: #111; transform: translateX(-50%); }
+.iphone-screen .phone { display: flex; flex: 1; flex-direction: column; width: auto; max-width: none; margin: 0; padding: 62px 18px 30px; border: 0; border-radius: 0; box-shadow: none; text-align: left; }
+.iphone-screen .phone-nudge { margin-top: 14px; box-shadow: none; }
+.iphone-screen .phone-nudge .coin { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--white); }
+.iphone-screen .phone-nudge .icon { width: 30px; height: 30px; }
+.iphone-screen .phone-dock { width: 100%; margin-top: auto; }
+@media (max-width: 860px) { .iphone { zoom: .8; } }
+@media (max-width: 400px) { .iphone { zoom: .76; } }
+@media (max-width: 360px) { .iphone { zoom: .72; } }
+@media (max-width: 330px) { .iphone { zoom: .63; } }
+
