@@ -2991,6 +2991,8 @@ async function openNewLedger() {
 }
 
 async function managePassword() {
+  // The menu sits above everything on the page, including the account window.
+  if (dialog.open) dialog.close();
   try {
     if (window.__internal_ClerkUICtor) clerk.openUserProfile();
     else await clerk.redirectToUserProfile();
