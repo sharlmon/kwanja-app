@@ -502,22 +502,6 @@ function balanceFor(items, direction) {
   return items.reduce((sum, entry) => sum + (entry.direction === direction ? outstanding(entry) : 0), 0);
 }
 
-// The three tabs at the top of Debts: owed to you, you owe, and the people.
-function paintDebtTabs(page) {
-  const tabs = byId('ledger-balances');
-  byId(`${page}-view`).querySelector('.records-title').after(tabs);
-  const hidden = document.documentElement.classList.contains('hide-amounts');
-  byId('ledger-in').textContent = hidden ? '••••' : money(balanceFor(sortedEntries(), 'receivable'));
-  byId('ledger-out').textContent = hidden ? '••••' : money(balanceFor(sortedEntries(), 'payable'));
-  byId('ledger-people').textContent = new Set(entries.map((entry) => searchText(entry.contact))).size;
-  tabs.hidden = !entries.length;
-  const people = tabs.querySelector('[data-tab="contacts"]');
-  if (page === 'contacts') {
-    people.setAttribute('aria-current', 'true');
-    tabs.querySelectorAll('[data-filter]').forEach((link) => link.removeAttribute('aria-current'));
-  } else people.removeAttribute('aria-current');
-}
-
 function renderLedger() {
   const { filter } = route();
   const query = searchText(byId('search').value);
@@ -535,6 +519,7 @@ function renderLedger() {
   byId('ledger-out').textContent = hidden ? '••••' : money(balanceFor(matches, 'payable'));
   byId('ledger-balances').classList.toggle('wide-values',
     [byId('ledger-in'), byId('ledger-out')].some(item => item.textContent.length > 13));
+  byId('ledger-people').textContent = new Set(entries.map((entry) => searchText(entry.contact))).size || '';
   byId('follow-count').textContent = follow.length || '';
   const heading = { all: 'Latest entries', followup: 'Follow-up due', paid: 'Settled', ...directions }[filter];
   const count = query ? plural(rows.length, 'match', 'matches') : plural(rows.length, 'entry', 'entries');
@@ -607,7 +592,6 @@ function render() {
     else link.removeAttribute('aria-current');
     if (link.dataset.nav === 'history' || link.dataset.nav === 'insights') link.hidden = !financeReady;
   });
-  if (page === 'ledger' || page === 'contacts') paintDebtTabs(page);
   byId('account').hidden = authMode !== 'clerk' || !clerk?.user;
   byId('account-email').textContent = byId('account').hidden ? t('Demo workspace') : clerk.user.primaryEmailAddress?.emailAddress || '';
   byId('settings-shop').textContent = businessName || 'Kwanja';
@@ -1356,16 +1340,20 @@ const typedCents = (value) => amountToCents(String(value || '').replace(/[,\s]/g
 
 function showQuickAdd() {
   if (!apiReady) return;
-  const option = (action, tone, name, title, hint) => html`<button type="button" data-action="${action}"><span class="tool-icon ${tone}">${icon(name)}</span><span><strong>${title}</strong><small>${hint}</small></span></button>`;
+  const option = (action, tone, name, title) => html`<button type="button" data-action="${action}"><span class="tool-icon ${tone}">${icon(name)}</span><strong>${title}</strong></button>`;
   const fab = document.querySelector('.dock .fab').getBoundingClientRect();
   showDialog('Record', html`<div class="quick-add">
-    ${option('new-sale', 'blue', 'plus', 'Sale', 'A repair, device or accessory')}
-    ${invoicesReady ? option('new-invoice', 'blue', 'files', 'Invoice', 'Bill a customer to pay later') : ''}
-    ${option('new-expense', 'orange', 'out', 'Expense', 'Stock, rent, transport and more')}
-    ${option('pick-payment', 'green', 'in', 'Payment', 'Against a balance already in the ledger')}
-    ${option('new', '', 'ledger', 'Old debt or bill', 'Money owed that is not a new sale')}
-    ${option('money-sms', 'green', 'files', 'Paste M-Pesa SMS', 'Fill in the amount and code for me')}
-    ${option('new-transfer', '', 'repeat', 'Move money', 'Between cash, M-Pesa and bank')}
+    <div class="quick-main">
+      ${option('new-sale', 'blue', 'plus', 'Record sale')}
+      ${option('new-expense', 'orange', 'out', 'Add expense')}
+      ${option('pick-payment', 'green', 'in', 'Debt payment')}
+      ${invoicesReady ? option('new-invoice', 'blue', 'files', 'Create invoice') : option('new', '', 'ledger', 'Add debt')}
+    </div>
+    <div class="quick-more">
+      ${option('money-sms', 'green', 'phone', 'Paste M-Pesa SMS')}
+      ${invoicesReady ? option('new', '', 'ledger', 'Add existing debt') : ''}
+      ${option('new-transfer', '', 'repeat', 'Move money')}
+    </div>
   </div><button type="button" class="quick-close" data-action="close" aria-label="Close">${icon('plus')}</button>`, '[data-action="new-sale"]', 'plus-menu');
   dialog.style.setProperty('--fab-bottom', `${Math.max(Math.round(innerHeight - fab.bottom), 12)}px`);
   dialog.style.setProperty('--fab-middle', `${Math.round(fab.left + fab.width / 2)}px`);
@@ -2253,9 +2241,28 @@ function updateSaleSums(form) {
 // Transaction history: fetched for the chosen dates, then narrowed on the phone.
 const historyKinds = { all: 'All', sales: 'Sales', expenses: 'Expenses', deposits: 'Deposits', repayments: 'Debt payments', refunds: 'Refunds', transfers: 'Transfers' };
 const historyPurposes = { sales: ['sale', 'credit'], expenses: ['expense', 'stock', 'fee', 'supplier', 'withdrawal'], deposits: ['deposit'], repayments: ['debt', 'supplier'], refunds: ['refund'], transfers: ['transfer'] };
-const txnHistory = { start: '', end: '', kind: 'all', method: 'all', query: '', items: [], request: 0 };
+const txnHistory = { start: '', end: '', kind: 'all', method: 'all', query: '', removed: false, items: [], request: 0 };
 
-function historyMatches() {
+function historyRange(name) {
+  const today = localDate();
+  const first = `${today.slice(0, 8)}01`;
+  const monday = daysFromToday(-((new Date(`${today}T00:00:00`).getDay() + 6) % 7));
+  const lastEnd = new Date(`${first}T00:00:00`);
+  lastEnd.setDate(0);
+  return { today: [today, today], yesterday: [daysFromToday(-1), daysFromToday(-1)], week: [monday, today], month: [first, today],
+    last: [localDate(new Date(lastEnd.getFullYear(), lastEnd.getMonth(), 1)), localDate(lastEnd)] }[name];
+}
+
+function paintHistoryBar() {
+  const names = { today: 'Today', yesterday: 'Yesterday', week: 'This week', month: 'This month', last: 'Last month' };
+  const chosen = Object.keys(names).find((name) => historyRange(name).join() === `${txnHistory.start},${txnHistory.end}`);
+  byId('history-range').textContent = chosen ? names[chosen] : txnHistory.start === txnHistory.end ? displayDate(txnHistory.start) : `${displayDate(txnHistory.start)} – ${displayDate(txnHistory.end)}`;
+  document.querySelectorAll('[data-range]').forEach((button) => button.setAttribute('aria-pressed', String(button.dataset.range === chosen)));
+  const active = [txnHistory.kind !== 'all', txnHistory.method !== 'all', txnHistory.removed].filter(Boolean).length;
+  byId('history-filter-label').textContent = active ? `Filters (${active})` : 'Filters';
+}
+
+function historyMatches(withRemoved = txnHistory.removed) {
   const query = searchText(txnHistory.query);
   const digits = query.replace(/[,\s]/g, '');
   const wanted = /^\d+(\.\d+)?$/.test(digits) ? amountToCents(digits) : 0;
@@ -2265,7 +2272,7 @@ function historyMatches() {
     return group.parts.some((part) => searchText(`${part.description} ${part.category} ${part.contact} ${part.reference}`).includes(query))
       || (wanted && [group.cents, total, ...group.parts.map((part) => part.cents)].includes(wanted));
   }).flatMap((group) => group.parts));
-  return all.filter((item) => found.has(item)
+  return all.filter((item) => found.has(item) && (withRemoved || !item.reversed)
     && (txnHistory.kind === 'all' || historyPurposes[txnHistory.kind].includes(item.purpose))
     && (txnHistory.method === 'all' || item.method === txnHistory.method));
 }
@@ -2285,6 +2292,11 @@ async function renderHistory() {
   if (!txnHistory.start) Object.assign(txnHistory, { start: `${localDate().slice(0, 8)}01`, end: localDate() });
   byId('history-start').value = txnHistory.start;
   byId('history-end').value = txnHistory.end;
+  byId('history-kind').value = txnHistory.kind;
+  byId('history-method').value = txnHistory.method;
+  byId('history-query').value = txnHistory.query;
+  byId('history-removed').checked = txnHistory.removed;
+  paintHistoryBar();
   const request = ++txnHistory.request;
   try {
     const items = await (await api(`/transactions?start=${txnHistory.start}&end=${txnHistory.end}`)).json();
@@ -2297,7 +2309,7 @@ async function renderHistory() {
 }
 
 function exportHistory() {
-  const items = historyMatches();
+  const items = historyMatches(true);
   if (!items.length) return notify('There is nothing to export.');
   const cell = (value) => {
     const text = String(value);
@@ -2313,7 +2325,6 @@ function exportHistory() {
 // Insights: how the business is doing against the period before.
 let insightPeriod = 'week';
 let insightRequest = 0;
-const insightLabels = { today: 'yesterday', week: 'the same days last week', month: 'the same days last month' };
 
 function insightRanges() {
   const today = localDate();
@@ -2330,13 +2341,13 @@ function insightRanges() {
 }
 
 function insightChange(now, before, goodWhenUp) {
-  const label = insightLabels[insightPeriod];
-  if (now === before) return `<small>Same as ${label}</small>`;
-  if (before <= 0) return `<small>Nothing to compare in ${label}</small>`;
-  const percent = Math.round(Math.abs(now - before) / before * 100);
+  if (now === before) return '<em>No change</em>';
+  if (before <= 0) return '<em>Nothing to compare</em>';
   const up = now > before;
-  return `<small class="${up === goodWhenUp ? 'good' : 'bad'}">${up ? '▲' : '▼'} ${percent}% ${up ? 'more' : 'less'} than ${label}</small>`;
+  return `<em class="${up === goodWhenUp ? 'good' : 'bad'}">${up ? '▲' : '▼'} ${Math.round(Math.abs(now - before) / before * 100)}%</em>`;
 }
+
+const dateSpan = ([start, end]) => (start === end ? displayDate(start) : `${displayDate(start)} – ${displayDate(end)}`);
 
 // One colour, one measure: the bar shows size, the words beside it carry the value.
 const barRows = (rows, blank) => {
@@ -2355,16 +2366,20 @@ function paintInsights(now, before, items, ranges) {
   const spent = new Map();
   live.filter((item) => item.flow === 'out' && ['expense', 'stock', 'supplier', 'fee'].includes(item.purpose) && item.date >= ranges.now[0])
     .forEach((item) => { const name = item.category || purposeNames[item.purpose]; spent.set(name, (spent.get(name) || 0) + item.cents); });
-  const tile = (label, cents, previous, goodWhenUp) => `<div class="stat"><span>${label}</span><strong class="day-money">${money(cents)}</strong>${insightChange(cents, previous, goodWhenUp)}</div>`;
+  const fact = (label, cents, previous, goodWhenUp) => `<div><dt>${label}</dt><dd><b class="day-money">${money(cents)}</b>${insightChange(cents, previous, goodWhenUp)}</dd></div>`;
   byId('insights-body').innerHTML = html`
-    <div class="stats">${tile('Sales', now.sales_cents, before.sales_cents, true)}${tile('Money received', now.received_cents, before.received_cents, true)}
-      ${tile('Money spent', now.spent_cents, before.spent_cents, false)}${tile('Net cash flow', now.net_cents, before.net_cents, true)}</div>
-    <section class="insight"><h2>Money received each day</h2>
-      ${most ? `<p class="chart-note" id="chart-note" role="status">${document.documentElement.classList.contains('hide-amounts') ? 'Amounts are hidden.' : 'Tap a bar to see that day.'}</p>
-      <div class="columns">${perDay.map(([day, cents], index) => `<button type="button" data-action="chart-day" data-note="${escape(`${weekday(day)} ${displayDate(day)}: ${money(cents)}`)}" aria-label="${escape(`${weekday(day)} ${displayDate(day)}: ${money(cents)}`)}"><i style="height:${cents ? Math.max(cents / most * 100, 3) : 0}%"></i><small>${tickEvery === 1 ? weekday(day) : index % tickEvery === 0 ? Number(day.slice(8)) : ''}</small></button>`).join('')}</div>` : empty('No money received yet.')}</section>
-    <section class="insight"><h2>Where the money went</h2>${barRows([...spent].sort((a, b) => b[1] - a[1]), 'No expenses recorded.')}</section>
+    <section class="chart-card" aria-labelledby="chart-title">
+      <h2 id="chart-title">Money received</h2>
+      <p class="chart-figure"><strong class="day-money">${money(now.received_cents)}</strong>${insightChange(now.received_cents, before.received_cents, true)}</p>
+      <p class="chart-dates">${dateSpan(ranges.now)} compared with ${dateSpan(ranges.before)}</p>
+      ${most ? `<div class="columns">${perDay.map(([day, cents], index) => `<button type="button" data-action="chart-day" data-note="${escape(`${weekday(day)} ${displayDate(day)}: ${money(cents)}`)}" aria-label="${escape(`${weekday(day)} ${displayDate(day)}: ${money(cents)}`)}"><i style="height:${cents ? Math.max(cents / most * 100, 3) : 0}%"></i><small>${tickEvery === 1 ? weekday(day) : index % tickEvery === 0 ? Number(day.slice(8)) : ''}</small></button>`).join('')}</div>
+      <p class="chart-note" id="chart-note" role="status">${document.documentElement.classList.contains('hide-amounts') ? 'Amounts are hidden.' : `${insightPeriod === 'today' ? 'Last 7 days. ' : ''}Tap a bar to see that day.`}</p>` : '<p class="chart-note">No money received yet.</p>'}
+    </section>
+    <dl class="facts">${fact('Sales', now.sales_cents, before.sales_cents, true)}${fact('Money spent', now.spent_cents, before.spent_cents, false)}${fact('Net cash flow', now.net_cents, before.net_cents, true)}</dl>
     <section class="insight"><h2>How you were paid</h2>${barRows(payMethods.map(([key, name]) => [name, now.received_by[key]]), 'No payments received.')}</section>
-    <section class="insight"><h2>Debts</h2>${sumRows([['Old debts collected', money(now.recovered_cents)], ['New credit given', money(now.new_credit_cents)], ['Owed to you now', money(now.receivable_cents)], ['You owe now', money(now.payable_cents)]])}
+    <section class="insight"><h2>Where the money went</h2>${barRows([...spent].sort((a, b) => b[1] - a[1]), 'No expenses recorded.')}</section>
+    <section class="insight"><h2>Debt recovery</h2><dl class="facts">${fact('Old debts collected', now.recovered_cents, before.recovered_cents, true)}${fact('New credit given', now.new_credit_cents, before.new_credit_cents, false)}</dl>
+      ${sumRows([['Owed to you now', money(now.receivable_cents)], ['You owe now', money(now.payable_cents)]])}
       <a class="more" href="#ledger/receivable">See debts</a></section>`;
 }
 
@@ -2487,8 +2502,9 @@ byId('history-view').addEventListener('input', (event) => {
 });
 byId('history-view').addEventListener('change', (event) => {
   const { id, value } = event.target;
-  if (id === 'history-method') { txnHistory.method = value; paintHistory(); }
-  if (id === 'history-kind') { txnHistory.kind = value; paintHistory(); }
+  if (id === 'history-method') { txnHistory.method = value; paintHistoryBar(); paintHistory(); }
+  if (id === 'history-kind') { txnHistory.kind = value; paintHistoryBar(); paintHistory(); }
+  if (id === 'history-removed') { txnHistory.removed = event.target.checked; paintHistoryBar(); paintHistory(); }
   if ((id === 'history-start' || id === 'history-end') && value) {
     txnHistory[id === 'history-start' ? 'start' : 'end'] = value;
     if (txnHistory.start > txnHistory.end) txnHistory[id === 'history-start' ? 'end' : 'start'] = value;
@@ -2561,12 +2577,27 @@ byId('closing-view').addEventListener('submit', (event) => {
 });
 
 const clickActions = {
+  'history-panel': (button) => {
+    const panel = byId(button.dataset.panel);
+    const open = panel.hidden;
+    document.querySelectorAll('.history-panel').forEach((other) => { other.hidden = true; });
+    document.querySelectorAll('[data-panel]').forEach((other) => other.setAttribute('aria-expanded', 'false'));
+    panel.hidden = !open;
+    button.setAttribute('aria-expanded', String(open));
+  },
+  'history-range': (button) => {
+    const [start, end] = historyRange(button.dataset.range);
+    Object.assign(txnHistory, { start, end });
+    byId('history-dates').hidden = true;
+    document.querySelector('[data-panel="history-dates"]').setAttribute('aria-expanded', 'false');
+    renderHistory();
+  },
   'chart-day': (button) => {
     button.parentElement.querySelectorAll('button').forEach((other) => other.classList.toggle('picked', other === button));
     if (!document.documentElement.classList.contains('hide-amounts')) byId('chart-note').textContent = button.dataset.note;
   },
   'close-day': (button) => { closingDay = button.dataset.day; },
-  'see-all': () => { const [start, end] = periodRange(); Object.assign(txnHistory, { start, end, kind: 'all', method: 'all', query: '' }); },
+  'see-all': () => { const [start, end] = periodRange(); Object.assign(txnHistory, { start, end, kind: 'all', method: 'all', query: '', removed: false }); },
   'history-export': exportHistory,
   'report-toggle': (button) => saveNotifications({ [button.dataset.key]: !reportSettings[button.dataset.key] }, button.dataset.key),
   'reopen-day': reopenDay,

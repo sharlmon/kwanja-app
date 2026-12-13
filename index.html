@@ -28,11 +28,11 @@
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <link rel="stylesheet" href="ledger.d88c5fdea8092bb2.css">
-  <link rel="stylesheet" href="public.dbf14f83d6a2a6ce.css">
+  <link rel="stylesheet" href="ledger.1fdc764ef4b54d8b.css">
+  <link rel="stylesheet" href="public.65f168e1283a3df7.css">
   <script src="boot.7fed5a5233e1ca08.js"></script>
   <script src="config.e29e0d7d06cd27e2.js"></script>
-  <script src="ledger.be5f1710a03c6b53.js" defer></script>
+  <script src="ledger.9395550511496e14.js" defer></script>
 </head>
 <body class="is-welcome">
   <div class="splash" role="status"><img src="logo/kwanja-mark.svg" alt="" width="56" height="56"><span class="spinner" aria-hidden="true"></span><span class="sr-only">Loading Kwanja</span></div>
@@ -130,18 +130,32 @@
       </div>
 
       <section id="history-view" aria-label="Transaction history" hidden>
-        <div class="records-title">
-          <h1 class="view-title">Activity</h1>
-          <button class="file-action" type="button" data-action="history-export">
-            <svg class="icon" aria-hidden="true"><use href="#i-files"/></svg>Export CSV
-          </button>
-        </div>
+        <div class="records-title"><h1 class="view-title">Activity</h1></div>
         <label class="search"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><input id="history-query" type="search" placeholder="Name, amount or M-Pesa code" aria-label="Search by description, customer, amount or M-Pesa code" autocomplete="off"></label>
-        <div class="history-filters">
-          <label><span>From</span><input id="history-start" type="date"></label>
-          <label><span>To</span><input id="history-end" type="date"></label>
-          <label><span>Type</span><select id="history-kind"><option value="all">All</option><option value="sales">Sales</option><option value="expenses">Expenses</option><option value="deposits">Deposits</option><option value="repayments">Debt payments</option><option value="refunds">Refunds</option><option value="transfers">Transfers</option></select></label>
-          <label><span>Method</span><select id="history-method"><option value="all">All</option><option value="mpesa">M-Pesa</option><option value="cash">Cash</option><option value="bank">Bank</option></select></label>
+        <div class="history-bar">
+          <button type="button" class="file-action" data-action="history-panel" data-panel="history-dates" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="#i-calendar"/></svg><span id="history-range">This month</span></button>
+          <button type="button" class="file-action" data-action="history-panel" data-panel="history-more" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg><span id="history-filter-label">Filters</span></button>
+          <button type="button" class="file-action icon-only" data-action="history-export" aria-label="Export CSV" title="Export CSV"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg></button>
+        </div>
+        <div id="history-dates" class="history-panel" hidden>
+          <div class="presets" role="group" aria-label="Quick date ranges">
+            <button type="button" data-action="history-range" data-range="today">Today</button>
+            <button type="button" data-action="history-range" data-range="yesterday">Yesterday</button>
+            <button type="button" data-action="history-range" data-range="week">This week</button>
+            <button type="button" data-action="history-range" data-range="month">This month</button>
+            <button type="button" data-action="history-range" data-range="last">Last month</button>
+          </div>
+          <div class="history-filters">
+            <label><span>From</span><input id="history-start" type="date"></label>
+            <label><span>To</span><input id="history-end" type="date"></label>
+          </div>
+        </div>
+        <div id="history-more" class="history-panel" hidden>
+          <div class="history-filters">
+            <label><span>Type</span><select id="history-kind"><option value="all">All</option><option value="sales">Sales</option><option value="expenses">Expenses</option><option value="deposits">Deposits</option><option value="repayments">Debt payments</option><option value="refunds">Refunds</option><option value="transfers">Transfers</option></select></label>
+            <label><span>Method</span><select id="history-method"><option value="all">All</option><option value="mpesa">M-Pesa</option><option value="cash">Cash</option><option value="bank">Bank</option></select></label>
+          </div>
+          <label class="check"><input type="checkbox" id="history-removed"><span>Show removed transactions</span></label>
         </div>
         <p id="history-count" role="status"></p>
         <div id="history-list"></div>
@@ -163,9 +177,10 @@
       <section id="ledger-view" aria-label="Ledger entries" hidden>
         <div class="records-title">
           <h1 class="view-title">Debts</h1>
-          <button class="file-action" id="ledger-tools" type="button" data-action="ledger-files" aria-haspopup="dialog">
-            <svg class="icon" aria-hidden="true"><use href="#i-files"/></svg>CSV files
-          </button>
+          <span class="title-actions">
+            <a class="file-action" href="#contacts"><svg class="icon" aria-hidden="true"><use href="#i-people"/></svg>Contacts <b id="ledger-people"></b></a>
+            <button class="file-action icon-only" id="ledger-tools" type="button" data-action="ledger-files" aria-haspopup="dialog" aria-label="CSV files" title="CSV files"><svg class="icon" aria-hidden="true"><use href="#i-more"/></svg></button>
+          </span>
         </div>
         <div id="ledger-balances">
           <a href="#ledger/receivable" data-filter="receivable">
@@ -175,10 +190,6 @@
           <a href="#ledger/payable" data-filter="payable">
             <span><svg class="icon" aria-hidden="true"><use href="#i-out"/></svg>You owe</span>
             <strong id="ledger-out"></strong>
-          </a>
-          <a href="#contacts" data-tab="contacts">
-            <span><svg class="icon" aria-hidden="true"><use href="#i-people"/></svg>Contacts</span>
-            <strong id="ledger-people"></strong>
           </a>
         </div>
         <form id="ledger-search" role="search">
@@ -204,7 +215,7 @@
       </section>
 
       <section id="contacts-view" aria-label="Contacts" hidden>
-        <div class="records-title"><h1 class="view-title">Debts</h1></div>
+        <div class="records-title"><h1 class="view-title">Contacts</h1><a class="file-action" href="#ledger/receivable"><svg class="icon flip" aria-hidden="true"><use href="#i-chevron"/></svg>Debts</a></div>
         <form id="contact-search" role="search">
           <label class="search"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><input id="contact-query" type="search" placeholder="Search by name or phone" aria-label="Search contacts by name or phone" autocomplete="off"></label>
         </form>

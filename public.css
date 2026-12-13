@@ -441,4 +441,5 @@ html { scroll-padding-block: calc(80px + env(safe-area-inset-top)) calc(96px + e
 }
 /* A spinner that does not turn looks stuck, so it keeps turning, slowly. */
 @media (prefers-reduced-motion: reduce) { html .spinner { animation: spin 2.4s linear infinite !important; } }
-@media (prefers-reduced-motion: no-preference) { .shell .dock { transition: translate .25s var(--ease) !important; } .shell .dock a { transition: color .2s, background-color .2s !important; } }
+@media (prefers-reduced-motion: no-preference) { .shell .dock { transition: translate .25s var(--ease) !important; } .shell .dock a { transition: color .2s, background-color .2s !important; } html .columns i { animation: bar-grow .45s var(--ease) !important; } }
+@keyframes bar-grow { from { transform: scaleY(0); } }
