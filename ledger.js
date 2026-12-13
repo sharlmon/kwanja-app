@@ -338,66 +338,102 @@ function isWorkspaceRoute() {
 const searchText = (value) => value.normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase();
 const searchReference = (value) => searchText(value).replace(/[\s./_-]+/g, '');
 
-function ledgerResults(filter, query) {
-  const reference = searchReference(query);
+function matchesContact(entry, query) {
+  if (!query || searchText(entry.contact).includes(query)) return true;
   const phoneDigits = /^[+\d\s().-]+$/.test(query) ? query.replace(/\D/g, '') : '';
+  if (!phoneDigits || !entry.phone) return false;
+  const mobile = kenyanMobile(entry.phone);
+  const digits = (mobile || entry.phone).replace(/\D/g, '');
+  return digits.includes(phoneDigits) || Boolean(mobile && `0${digits.slice(3)}`.includes(phoneDigits));
+}
+
+function ledgerResults(filter, query, source = sortedEntries()) {
+  const reference = searchReference(query);
   const base = filter === 'followup'
-    ? followUpQueue(entries.filter((entry) => entry.direction === 'receivable' && outstanding(entry) > 0), localDate()) : sortedEntries();
+    ? followUpQueue(source.filter((entry) => entry.direction === 'receivable' && outstanding(entry) > 0), localDate()) : source;
   return base.filter((entry) => {
     const matchesFilter = filter === 'all' || filter === 'followup' || (filter === 'paid' ? !outstanding(entry) : filter === entry.direction && outstanding(entry) > 0);
-    if (!matchesFilter) return false;
-    if (!query || searchText(`${entry.contact} ${entryDescription(entry)}`).includes(query)) return true;
-    if (reference && entry.job_reference && searchReference(entry.job_reference).includes(reference)) return true;
-    if (!phoneDigits || !entry.phone) return false;
-    const mobile = kenyanMobile(entry.phone);
-    const storedDigits = (mobile || entry.phone).replace(/\D/g, '');
-    return storedDigits.includes(phoneDigits) || Boolean(mobile && `0${storedDigits.slice(3)}`.includes(phoneDigits));
+    return matchesFilter && (matchesContact(entry, query) || searchText(`${entry.contact} ${entryDescription(entry)}`).includes(query)
+      || (reference && entry.job_reference && searchReference(entry.job_reference).includes(reference)));
   });
+}
+
+function balanceFor(items, direction) {
+  return items.reduce((sum, entry) => sum + (entry.direction === direction ? outstanding(entry) : 0), 0);
 }
 
 function renderLedger() {
   const { filter } = route();
   const query = searchText(byId('search').value);
-  const rows = ledgerResults(filter, query);
+  // Both balance links reflect the search so users can switch sides without losing it.
+  const matches = ledgerResults('all', query);
+  const follow = ledgerResults('followup', '', matches);
+  const rows = filter === 'all' ? matches : filter === 'followup' ? follow : ledgerResults(filter, '', matches);
   document.querySelectorAll('[data-filter]').forEach((link) => {
     if (link.dataset.filter === filter) link.setAttribute('aria-current', 'true');
     else link.removeAttribute('aria-current');
   });
 
-  const owedTo = rows.filter((entry) => entry.direction === 'receivable').reduce((sum, entry) => sum + outstanding(entry), 0);
-  const owe = rows.filter((entry) => entry.direction === 'payable').reduce((sum, entry) => sum + outstanding(entry), 0);
-  const visible = !document.documentElement.classList.contains('hide-amounts');
-  byId('ledger-sub').textContent = [query ? plural(rows.length, 'match', 'matches') : plural(rows.length, 'entry', 'entries'), visible && owedTo ? t('{amount} owed to you', { amount: money(owedTo) }) : '', visible && owe ? t('{amount} you owe', { amount: money(owe) }) : ''].filter(Boolean).join(' · ');
-  // With nothing recorded there is nothing to search, filter or export.
-  ['ledger-sub', 'ledger-search', 'filters', 'ledger-tools'].forEach((id) => { byId(id).hidden = !entries.length; });
-  const list = byId('ledger-list');
-  list.innerHTML = rows.length ? html`<div class="search-results">${rows.map((entry) => entryRow(entry)).join('')}</div>` : (entries.length
-    ? empty(query ? (filter === 'all' ? 'No entries match your search.' : 'No matches in this filter. Choose All to search the full ledger.') : 'No entries in this view.')
+  const hidden = document.documentElement.classList.contains('hide-amounts');
+  byId('ledger-in').textContent = hidden ? '••••' : money(balanceFor(matches, 'receivable'));
+  byId('ledger-out').textContent = hidden ? '••••' : money(balanceFor(matches, 'payable'));
+  byId('ledger-balances').classList.toggle('wide-values',
+    [byId('ledger-in'), byId('ledger-out')].some(item => item.textContent.length > 13));
+  byId('follow-count').textContent = follow.length || '';
+  const heading = { all: 'Latest entries', followup: 'Follow-up due', paid: 'Settled', ...directions }[filter];
+  const count = query ? plural(rows.length, 'match', 'matches') : plural(rows.length, 'entry', 'entries');
+  byId('ledger-sub').innerHTML = html`<h2>${heading}</h2><span>${count}</span>`;
+  ['ledger-sub', 'ledger-balances', 'ledger-search', 'filters', 'ledger-tools'].forEach((id) => { byId(id).hidden = !entries.length; });
+  byId('ledger-list').innerHTML = rows.length ? html`<div class="search-results">${rows.map((entry) => entryRow(entry)).join('')}</div>` : (entries.length
+    ? empty(query ? (filter === 'all' ? 'No entries match your search.' : 'No matches in this filter. Choose All entries to search the full ledger.') : 'No entries in this view.')
     : emptyLedger());
 }
 
+function showLedgerFiles() {
+  showDialog('CSV files', html`<div class="set-list">
+    ${apiMode && workshopLedger ? html`<button class="set-row" type="button" data-action="import" id="import-entry"><span class="set-icon">${icon('download')}</span><span class="set-copy"><b>Import CSV</b><small>Preview spreadsheet rows before adding them</small></span>${icon('chevron')}</button>` : ''}
+    <button class="set-row" type="button" data-action="export"><span class="set-icon">${icon('send')}</span><span class="set-copy"><b>Export CSV</b><small>Download the full ledger or current results</small></span>${icon('chevron')}</button>
+  </div>`);
+}
+
+function contactCard(items, expanded) {
+  const first = items[0];
+  const incoming = balanceFor(items, 'receivable');
+  const outgoing = balanceFor(items, 'payable');
+  const open = items.filter(entry => outstanding(entry)).length;
+  const description = items.length === 1 ? entryDescription(first) : open ? plural(open, 'open entry', 'open entries') : plural(items.length, 'entry', 'entries');
+  const amount = (label, value, tone) => value ? html`<span class="contact-balance ${tone}"><small>${label}</small><strong class="cg-net">${money(value)}</strong></span>` : '';
+  const summary = html`${avatar(first.contact)}
+    <span class="contact-name"><strong>${escape(first.contact)}</strong><small>${escape(description)}</small></span>
+    <span class="contact-totals">${amount('Owes you', incoming, 'receivable')}${amount('You owe', outgoing, 'payable')}${open ? '' : 'Settled'}</span>
+    ${icon('chevron')}`;
+  if (items.length === 1) return html`<button type="button" class="contact-summary" data-action="detail" data-entry="${escape(first.id)}">${summary}</button>`;
+  return html`<details data-contact="${escape(first.contact)}"${expanded ? ' open' : ''}>
+    <summary class="contact-summary">${summary}</summary>
+    <div class="contact-history">${items.map((entry) => entryRow(entry, true)).join('')}</div>
+  </details>`;
+}
+
 function renderContacts() {
+  const list = byId('contacts-list');
+  const expanded = new Set([...list.querySelectorAll('details[open]')].map(item => item.dataset.contact));
   const groups = new Map();
   for (const entry of sortedEntries()) {
     const name = entry.contact.toLocaleLowerCase();
     if (!groups.has(name)) groups.set(name, []);
     groups.get(name).push(entry);
   }
-  byId('contacts-sub').textContent = plural(groups.size, 'contact');
-  byId('contacts-sub').hidden = !groups.size;
-  byId('contacts-list').innerHTML = [...groups.values()]
-    .sort((a, b) => a[0].contact.localeCompare(b[0].contact))
-    .map((contactEntries) => {
-      const net = contactEntries.reduce((sum, entry) => sum + (entry.direction === 'payable' ? -outstanding(entry) : outstanding(entry)), 0);
-      const open = contactEntries.filter((entry) => outstanding(entry) > 0).length;
-      const tone = net > 0 ? 'receivable' : net < 0 ? 'payable' : 'settled';
-      const amount = net === 0 ? (open ? money(0) : t('Settled')) : `${net > 0 ? '+' : '\u2212'}${money(Math.abs(net))}`;
-      return html`<section class="contact-group"><header class="cg-head">${avatar(contactEntries[0].contact)}
-        <span class="row-main"><h2>${escape(contactEntries[0].contact)}</h2><small>${open ? plural(open, 'open entry', 'open entries') : t('All settled')}</small></span>
-        <strong class="cg-net ${tone}">${amount}</strong></header>
-        ${contactEntries.map((entry) => entryRow(entry, true)).join('')}</section>`;
-    })
-    .join('') || emptyContacts();
+  const query = searchText(byId('contact-query').value);
+  const filter = byId('contact-filters').querySelector('[aria-pressed=true]').dataset.contactFilter;
+  const contacts = [...groups.values()].filter(items => {
+    const open = items.some(entry => outstanding(entry) > 0);
+    return (filter === 'all' || (filter === 'open' ? open : !open)) && items.some(entry => matchesContact(entry, query));
+  }).sort((a, b) => a[0].contact.localeCompare(b[0].contact));
+  ['contact-search', 'contact-filters', 'contacts-sub'].forEach(id => { byId(id).hidden = !groups.size; });
+  byId('contacts-sub').innerHTML = html`<h2>${query ? 'Search results' : 'A–Z'}</h2><span>${plural(contacts.length, 'contact')}</span>`;
+  list.innerHTML = !groups.size ? emptyContacts() : contacts.length
+    ? html`<div class="contact-directory">${contacts.map(items => contactCard(items, expanded.has(items[0].contact))).join('')}</div>`
+    : empty(query ? 'No contacts match your search.' : 'No contacts in this view.');
 }
 
 function render() {
@@ -419,7 +455,6 @@ function render() {
   byId('settings-import').hidden = !apiMode || !workshopLedger;
   byId('account').querySelector('[data-action="account-security"]').hidden = !passwordAuthEnabled();
   byId('follow-filter').hidden = !workshopLedger;
-  byId('import-entry').hidden = !apiMode || !workshopLedger;
   byId('page-title').textContent = t(pageTitles[page]);
   byId('page-context').textContent = page === 'overview' && authMode !== 'clerk' ? `${businessName} · ${t('Demo workspace')}` : businessName;
   if (page === 'overview') renderOverview();
@@ -1094,6 +1129,11 @@ const clickActions = {
   'find-entry': () => {
     if (!apiReady) return;
     const { page, filter } = route();
+    if (page === 'contacts') {
+      if (entries.length) byId('contact-query').focus();
+      else byId('contacts-list').querySelector('.start-row')?.focus();
+      return;
+    }
     if (page !== 'ledger' || filter !== 'all') {
       history.pushState(null, '', '#ledger');
       render();
@@ -1103,6 +1143,7 @@ const clickActions = {
   },
   'repeat-entry': () => showNew(activeEntry),
   retry: loadApiLedger,
+  'ledger-files': showLedgerFiles,
   export: showExport,
   import: () => showImport(),
   'install-app': installApp,
@@ -1440,6 +1481,8 @@ async function leaveSession({ expired = false } = {}) {
   apiReady = false;
   if (dialog.open) dialog.close();
   byId('search').value = '';
+  byId('contact-query').value = '';
+  setContactFilter('all');
   byId('connection-status').hidden = true;
   updateOfflineStatus();
   history.replaceState(null, '', destination);
@@ -1877,6 +1920,7 @@ function renderPrivacy() {
 function togglePrivacy() {
   const hidden = document.documentElement.classList.toggle('hide-amounts');
   renderPrivacy();
+  if (route().page === 'ledger') renderLedger();
   try { localStorage.setItem('kwanja-hide-amounts', hidden ? '1' : '0'); } catch { /* storage unavailable */ }
 }
 
@@ -1894,6 +1938,23 @@ document.querySelector('.skip-link').addEventListener('click', (event) => {
   } else {
     welcome.querySelector('[data-step]:not([hidden]) h1')?.focus();
   }
+});
+function setContactFilter(value) {
+  byId('contact-filters').querySelectorAll('button').forEach(button => {
+    button.setAttribute('aria-pressed', String(button.dataset.contactFilter === value));
+  });
+}
+byId('contact-filters').addEventListener('click', event => {
+  const button = event.target.closest('button');
+  if (!button) return;
+  setContactFilter(button.dataset.contactFilter);
+  renderContacts();
+});
+byId('contact-query').addEventListener('input', renderContacts);
+byId('contact-search').addEventListener('submit', event => {
+  event.preventDefault();
+  const matches = byId('contacts-list').querySelectorAll('.contact-summary');
+  if (matches.length === 1) matches[0].click();
 });
 byId('search').addEventListener('input', renderLedger);
 byId('ledger-search').addEventListener('submit', (event) => {

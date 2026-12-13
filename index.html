@@ -28,14 +28,15 @@
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <link rel="stylesheet" href="ledger.4fad7d74e891eb53.css">
+  <link rel="stylesheet" href="ledger.18da6230a893671b.css">
   <link rel="stylesheet" href="public.eabf29516dbe8cd6.css">
   <script src="config.e29e0d7d06cd27e2.js"></script>
-  <script src="ledger.cc12b1df68e7a6c3.js" defer></script>
+  <script src="ledger.cc01e3dc1d243780.js" defer></script>
 </head>
 <body class="is-welcome">
   <svg xmlns="http://www.w3.org/2000/svg" class="icon-library" aria-hidden="true">
     <!-- Interface icons: Lucide, ISC licence (lucide.dev). -->
+    <symbol id="i-files" viewBox="0 0 24 24"><path d="M14 2H5v20h14V7zM14 2v5h5M8 12h8M8 16h8M12 12v7"/></symbol>
     <symbol id="i-home" viewBox="0 0 24 24"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
     <symbol id="i-ledger" viewBox="0 0 24 24"><path d="M13 16H8"/><path d="M14 8H8"/><path d="M16 12H8"/><path d="M4 3a1 1 0 0 1 1-1 1.3 1.3 0 0 1 .7.2l.933.6a1.3 1.3 0 0 0 1.4 0l.934-.6a1.3 1.3 0 0 1 1.4 0l.933.6a1.3 1.3 0 0 0 1.4 0l.933-.6a1.3 1.3 0 0 1 1.4 0l.934.6a1.3 1.3 0 0 0 1.4 0l.933-.6A1.3 1.3 0 0 1 19 2a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1 1.3 1.3 0 0 1-.7-.2l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.934.6a1.3 1.3 0 0 1-1.4 0l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-1.4 0l-.934-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-.7.2 1 1 0 0 1-1-1z"/></symbol>
     <symbol id="i-people" viewBox="0 0 24 24"><path d="M18 21a8 8 0 0 0-16 0"/><circle cx="10" cy="8" r="5"/><path d="M22 20c0-3.37-2-6.5-4-8a5 5 0 0 0-.45-8.3"/></symbol>
@@ -115,27 +116,47 @@
       </div>
 
       <section id="ledger-view" aria-label="Ledger entries" hidden>
-        <div class="ledger-head">
-          <div><h1 class="view-title">Ledger</h1><p class="view-sub" id="ledger-sub" role="status"></p></div>
-          <div class="ledger-tools" id="ledger-tools" aria-label="Ledger files" role="group">
-            <button class="mini" type="button" data-action="import" id="import-entry" hidden>Import CSV</button>
-            <button class="mini" type="button" data-action="export">Export CSV</button>
-          </div>
+        <div class="records-title">
+          <h1 class="view-title">Ledger</h1>
+          <button class="file-action" id="ledger-tools" type="button" data-action="ledger-files" aria-haspopup="dialog">
+            <svg class="icon" aria-hidden="true"><use href="#i-files"/></svg>CSV files
+          </button>
+        </div>
+        <div id="ledger-balances">
+          <a href="#ledger/receivable" data-filter="receivable">
+            <span><svg class="icon" aria-hidden="true"><use href="#i-in"/></svg>Owed to you</span>
+            <strong id="ledger-in"></strong>
+          </a>
+          <a href="#ledger/payable" data-filter="payable">
+            <span><svg class="icon" aria-hidden="true"><use href="#i-out"/></svg>You owe</span>
+            <strong id="ledger-out"></strong>
+          </a>
         </div>
         <form id="ledger-search" role="search">
-          <label class="search"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><input id="search" type="search" placeholder="Name, phone, or reference" aria-label="Search ledger by name, phone, or reference" autocomplete="off"></label>
+          <label class="search"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><input id="search" type="search" placeholder="Name, phone or reference" aria-label="Search ledger by name, phone or reference" autocomplete="off"></label>
         </form>
-        <div id="filters" class="filters" aria-label="Filter entries">
-          <a href="#ledger" data-filter="all">All</a>
-          <a href="#ledger/receivable" data-filter="receivable">Owed to you</a>
-          <a href="#ledger/payable" data-filter="payable">You owe</a>
+        <nav id="filters" class="record-filters" aria-label="Filter entries">
+          <a href="#ledger" data-filter="all">All entries</a>
+          <a href="#ledger/followup" data-filter="followup" id="follow-filter" hidden>Follow-up<span id="follow-count"></span></a>
           <a href="#ledger/paid" data-filter="paid">Settled</a>
-          <a href="#ledger/followup" data-filter="followup" id="follow-filter" hidden>Follow-up due</a>
-        </div>
+        </nav>
+        <div class="results-info" id="ledger-sub" role="status"></div>
         <div id="ledger-list" class="cards"></div>
       </section>
 
-      <section id="contacts-view" aria-label="Contacts" hidden><h1 class="view-title">Contacts</h1><p class="view-sub" id="contacts-sub"></p><div id="contacts-list"></div></section>
+      <section id="contacts-view" aria-label="Contacts" hidden>
+        <div class="records-title"><h1 class="view-title">Contacts</h1></div>
+        <form id="contact-search" role="search">
+          <label class="search"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><input id="contact-query" type="search" placeholder="Search by name or phone" aria-label="Search contacts by name or phone" autocomplete="off"></label>
+        </form>
+        <div class="record-filters" id="contact-filters" role="group" aria-label="Filter contacts">
+          <button type="button" data-contact-filter="all" aria-pressed="true">All contacts</button>
+          <button type="button" data-contact-filter="open" aria-pressed="false">Open</button>
+          <button type="button" data-contact-filter="paid" aria-pressed="false">Settled</button>
+        </div>
+        <div class="results-info" id="contacts-sub" role="status"></div>
+        <div id="contacts-list"></div>
+      </section>
       <section id="settings-view" aria-labelledby="settings-title" hidden>
         <h1 class="view-title" id="settings-title">Settings</h1>
         <div class="set-shop">
