@@ -259,7 +259,7 @@ function renderFollowUp(due, today) {
       ${avatar(entry.contact)}<span class="row-main"><small>${escape(entryDescription(entry))}</small><strong>${escape(entry.contact)}</strong>
       ${entry.last_follow_up ? html`<small>${t('Last contacted')} ${displayDate(entry.last_follow_up)}</small>` : ''}</span>
       <span class="row-amount">${money(outstanding(entry))}</span>
-    </button><button class="round" type="button" data-action="remind" data-entry="${escape(entry.id)}" aria-label="${escape(t('Open WhatsApp draft for {contact}', { contact: entry.contact }))}">${icon('whatsapp')}</button></div>`).join('')}
+    </button><button class="round" type="button" data-action="remind" data-entry="${escape(entry.id)}" aria-label="${escape(t('Remind {contact}', { contact: entry.contact }))}">${icon('whatsapp')}</button></div>`).join('')}
     </div>`).join('') || empty('No customer balances need follow-up today.');
 }
 
@@ -296,7 +296,7 @@ function renderOverview() {
     ? html`<div class="banner-copy"><strong>Start your ledger</strong><p>Record a repair deposit, a device sale on credit, or a parts bill.</p></div><button class="coin" type="button" data-action="new" aria-label="Add your first debt">${icon('plus')}</button>`
     : first
     ? html`<div class="banner-copy"><strong>${bannerTitle}</strong><p>${escape(bannerDetail)}</p></div>
-       <button class="coin" type="button" data-action="remind" data-entry="${escape(first.id)}" aria-label="${escape(t('Open WhatsApp draft for {contact}', { contact: first.contact }))}">${icon('whatsapp')}</button>`
+       <button class="coin" type="button" data-action="remind" data-entry="${escape(first.id)}" aria-label="${escape(t('Remind {contact}', { contact: first.contact }))}">${icon('whatsapp')}</button>`
     : html`<div class="banner-copy"><strong>All caught up</strong><p>${t(workshopLedger ? 'No customer balances need follow-up today.' : 'Nobody owes you past their due date.')}</p></div><span class="coin" aria-hidden="true">${icon('check')}</span>`;
 
   const chase = [...open].sort((a, b) => Number(isOverdue(b)) - Number(isOverdue(a)) || (a.due || '9').localeCompare(b.due || '9')).slice(0, 8);
@@ -597,7 +597,7 @@ function showDetail(entry) {
     </div>
     ${balance > 0 ? html`<button class="button primary block-pay" type="button" data-action="payment">${icon('down')}<span>${t('Record payment')}</span></button>` : ''}
     <section class="detail-history"><h3>${t('Payment history')}</h3><p class="history-total">${t('{amount} paid', { amount: money(paid) })}${deposit ? ` · ${t('Deposit')} ${money(deposit.cents)}` : ''}</p>${history ? html`<ul>${history}</ul>` : html`<p class="help">${t('No payments recorded yet.')}</p>`}</section>
-    ${entry.phone ? html`<section class="detail-link"><span>${icon('phone')}</span><span><small>${t('Mobile number')}</small><strong>${escape(entry.phone)}</strong></span></section>` : ''}
+    ${entry.phone ? html`<a class="detail-link" href="tel:${escape(kenyanMobile(entry.phone) || entry.phone)}"><span>${icon('phone')}</span><span><small>${t('Mobile number')}</small><strong>${escape(entry.phone)}</strong></span><span class="call-tag">${t('Call')}</span></a>` : ''}
     ${details.length ? html`<dl class="workshop-meta">${details.map(([label, value]) => html`<div><dt>${t(label)}</dt><dd>${escape(value)}</dd></div>`).join('')}</dl>` : ''}`);
 }
 
@@ -633,6 +633,8 @@ const leftAfter = (value) => (amountToCents(value) > outstanding(activeEntry)
   ? t('More than the balance')
   : t('Leaves {amount}', { amount: money(outstanding(activeEntry) - amountToCents(value)) }));
 
+const mpesaLogo = '<img class="mpesa-logo" src="brands/mpesa.svg" alt="" width="30" height="16">';
+
 function showPayment(amount = '', reference = '') {
   const entry = activeEntry;
   const remaining = outstanding(entry);
@@ -646,13 +648,14 @@ function showPayment(amount = '', reference = '') {
     <div class="numpad">${['1', '2', '3', '4', '5', '6', '7', '8', '9', '000', '0'].map((key) => html`<button type="button" data-action="key" data-key="${key}">${key}</button>`).join('')}<button type="button" data-action="key" data-key="del" aria-label="Delete last digit">${icon('back')}</button></div>
     <p class="form-error" role="alert" hidden></p>
     <button class="button primary" type="submit">${t('Record payment')}</button>
-    <div class="pay-links"><button type="button" data-action="sms">${t('Paste M-Pesa SMS')}</button><button type="button" data-action="back">${t('Back')}</button></div>
+    <div class="pay-links"><button type="button" data-action="sms">${mpesaLogo}${t('Paste M-Pesa SMS')}</button><button type="button" data-action="back">${t('Back')}</button></div>
     <details class="ref"><summary>${t('Add M-Pesa reference')}</summary>${field('Reference', html`<input name="reference" maxlength="40" value="${escape(reference)}" placeholder="e.g. confirmation code">`)}</details>
   </form>`);
 }
 
 function showSms() {
   showDialog(t('Paste M-Pesa SMS'), html`<form class="form" data-form="sms">
+    <p class="mpesa-head">${mpesaLogo}</p>
     ${field('Confirmation message', html`<textarea name="sms" rows="4" maxlength="1500" required></textarea>`, 'Review the amount before saving. Kwanja saves the payment details only.')}
     <p class="form-error" role="alert" hidden></p>
     <div class="form-actions"><button class="button primary" type="submit">Review payment</button>
@@ -670,11 +673,14 @@ function reminderMessage(entry, business) {
 function showReminder() {
   const entry = activeEntry;
   const message = reminderMessage(entry, businessName);
-  showDialog(t('WhatsApp reminder'), html`<form class="form" data-form="reminder">
-    ${field('Kenyan mobile number', html`<input type="tel" name="phone" placeholder="e.g. 07XX XXX XXX" maxlength="24" value="${escape(entry.phone || '')}" required>`, 'WhatsApp opens with a draft for you to review and send.')}
+  showDialog(t('Send a reminder'), html`<form class="form" data-form="reminder">
+    ${field('Kenyan mobile number', html`<input type="tel" name="phone" placeholder="e.g. 07XX XXX XXX" maxlength="24" value="${escape(entry.phone || '')}" required>`, 'Call them, or open a WhatsApp draft to review and send.')}
     ${field('Message', html`<textarea name="message" rows="5" maxlength="700" required>${escape(message)}</textarea>`)}
     <p class="form-error" role="alert" hidden></p>
-    <div class="form-actions"><button class="button primary" type="submit">Open WhatsApp</button>
+    <div class="form-actions"><div class="remind-ways">
+      <button class="button way" type="button" data-action="call">${icon('phone')}Call</button>
+      <button class="button way" type="submit">${icon('whatsapp')}WhatsApp</button>
+    </div>
     <button class="button" type="button" data-action="copy">Copy message</button>
     ${workshopLedger ? html`<button class="button" type="button" data-action="follow-up">Follow-up details</button>` : ''}
     <button class="button" type="button" data-action="back">Back</button></div>
@@ -836,6 +842,18 @@ function submitReminder(form, values) {
     return;
   }
   window.open(`https://wa.me/${phone.slice(1)}?text=${encodeURIComponent(values.message)}`, '_blank', 'noopener,noreferrer');
+}
+
+// Hands the number to the phone's dialler; the person still places the call.
+function callContact() {
+  const form = dialogContent.querySelector('[data-form="reminder"]');
+  const phone = kenyanMobile(form.elements.phone.value);
+  if (!phone) {
+    showError(form, 'Enter a Kenyan mobile number beginning with 07, 01 or +254.');
+    form.elements.phone.focus();
+    return;
+  }
+  location.href = `tel:${phone}`;
 }
 
 function renderRepairDemo() {
@@ -1057,6 +1075,7 @@ const clickActions = {
   privacy: togglePrivacy,
   key: pressKey,
   chip: (button) => setPayAmount(button.dataset.amount),
+  call: callContact,
   remind: (button) => { activeEntry = entries.find((entry) => entry.id === button.dataset.entry); showReminder(); },
 };
 const submitActions = {

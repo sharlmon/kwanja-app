@@ -329,13 +329,9 @@ html { scroll-padding-block: calc(80px + env(safe-area-inset-top)) calc(96px + e
 .owe-line { background: var(--white); box-shadow: 0 0 0 1px #dfe2ec; }
 .banner, .claim-card, .stage { background: linear-gradient(140deg, var(--navy-lift), var(--navy)); }
 .banner-copy p { color: #b9c2dd; }
-.banner .coin { background: var(--mint); color: var(--navy); }
+.banner .coin { color: var(--navy); }
 .entry-row[data-direction="receivable"] .row-amount { color: #007a55; }
 .entry-row[data-direction="payable"] .row-amount { color: var(--minus); }
-.avatar-0 { background: #ffe1cf; color: #8a2f00; }
-.avatar-1 { background: #dbe4f5; color: #14264f; }
-.avatar-2 { background: #d7f3e8; color: #0b5c43; }
-.avatar-3 { background: #e7e3f4; color: #2d2463; }
 /* hide amounts sits on the balance card, level with its label; a sibling of the link, not inside it */
 .balance-top { position: relative; }
 .balance-top .hero-balance { padding-top: 10px; }
@@ -345,3 +341,14 @@ html { scroll-padding-block: calc(80px + env(safe-area-inset-top)) calc(96px + e
 .balance-eye:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
 .balance-eye .icon { width: 20px; height: 20px; }
 .balance-top .wallet-value { margin-top: 6px; }
+
+/* contact icons: glossy, like a phone's contact circles. A highlight over the top half, a lit rim and a soft shadow. */
+.contact-avatar { --tone-a: #ff7a36; --tone-b: #c2410c; color: #fff; font-family: ui-rounded, "SF Pro Rounded", "DM Sans", sans-serif; font-weight: 700; letter-spacing: .02em; text-shadow: 0 1px 1px rgb(0 0 0 / 28%);
+  background: linear-gradient(180deg, rgb(255 255 255 / 34%), rgb(255 255 255 / 6%) 48%, transparent 49%), linear-gradient(180deg, var(--tone-a), var(--tone-b));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 55%), inset 0 -3px 6px rgb(0 0 0 / 18%), 0 4px 10px -4px rgb(12 19 40 / 45%); }
+.avatar-1 { --tone-a: #4f8ef7; --tone-b: #1d46a8; }
+.avatar-2 { --tone-a: #22b47d; --tone-b: #05664a; }
+.avatar-3 { --tone-a: #9a78f2; --tone-b: #4f30b5; }
+.row-badge, .chase-badge { box-shadow: inset 0 1px 0 rgb(255 255 255 / 45%), 0 2px 5px -1px rgb(12 19 40 / 45%); }
+.row-badge.receivable, .chase-badge.receivable { background: linear-gradient(180deg, #ff9a5c, #e2540f); color: #fff; }
+.row-badge.payable, .chase-badge.payable { background: linear-gradient(180deg, #3a4a78, #0c1328); color: #fff; }

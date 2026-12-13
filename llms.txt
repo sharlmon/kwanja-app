@@ -1,0 +1,38 @@
+# Kwanja
+
+> A debt and repair-balance ledger for tech and repair shops in Nairobi, Kenya. It works in Kenyan shillings.
+
+Website: https://kwanja.co.ke/
+
+## What it does
+- Records repair balances and deposits, devices sold on credit, and supplier bills.
+- Keeps money owed to the shop separate from money the shop owes. Both support partial payments.
+- Reminds a customer by phone call or by a WhatsApp draft the shop reviews and sends.
+- Reads a pasted M-Pesa confirmation SMS; the shop reviews it before a payment is recorded.
+- Imports and exports CSV.
+- Runs in a web browser and can be installed to a phone's home screen.
+
+Kwanja does not collect or hold money.
+
+## Common questions
+### What is Kwanja?
+Kwanja is a debt and repair-balance ledger for tech and repair shops in Nairobi. It records what customers owe you and what you owe suppliers, in Kenyan shillings.
+
+### How do I remind a customer to pay?
+Choose Remind on the balance. Call the customer, or open a WhatsApp draft that you review and send yourself.
+
+### Can I use Kwanja on my phone?
+Yes. It runs in your phone’s browser, and you can install it to your home screen.
+
+### Does Kwanja collect or hold money?
+Payments happen through your usual channels. Kwanja records the amounts and helps you prepare reminders.
+
+### Can I track supplier debts too?
+Yes. The ledger keeps money owed to you separate from money you owe. Both support partial payments.
+
+### Do I need to connect my M-Pesa account?
+No. You can enter payments yourself or paste a supported confirmation SMS. You review what Kwanja extracts before a payment is recorded.
+
+### Can I download my records?
+Yes. Export the ledger to CSV for your records or to open in a spreadsheet.
+

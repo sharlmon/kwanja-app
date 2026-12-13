@@ -1,23 +1,37 @@
 <!doctype html>
-<html lang="en">
+<html lang="en-KE">
 <head>
   <meta charset="utf-8">
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; form-action 'self'; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; img-src 'self' data: https://img.clerk.com; script-src 'self' https://star-vervet-8101.clerk.accounts.dev https://challenges.cloudflare.com https://*.protect.clerk.com; connect-src 'self' https://kwanja-api.asudi.tech https://star-vervet-8101.clerk.accounts.dev https://*.protect.clerk.com:* https://clerk-telemetry.com https://*.clerk-telemetry.com; frame-src 'self' https://challenges.cloudflare.com https://*.protect.clerk.com">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#ffffff">
-  <title>Kwanja | Tech shop and repair ledger</title>
-  <meta name="description" content="Track repair deposits, device sales on credit, and unpaid balances for tech shops in Nairobi and Westlands.">
+  <title>Kwanja: Repair Balance &amp; Debt Tracker for Nairobi Shops</title>
+  <meta name="description" content="Track repair deposits, devices sold on credit and supplier bills in shillings. Remind customers by WhatsApp or phone. Built for Nairobi tech and repair shops.">
+  <link rel="canonical" href="https://kwanja.co.ke/">
+  <meta name="robots" content="index, follow, max-image-preview:large">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Kwanja">
+  <meta property="og:locale" content="en_KE">
+  <meta property="og:url" content="https://kwanja.co.ke/">
+  <meta property="og:title" content="Kwanja: Repair Balance &amp; Debt Tracker for Nairobi Shops">
+  <meta property="og:description" content="Track repair deposits, devices sold on credit and supplier bills in shillings. Remind customers by WhatsApp or phone. Built for Nairobi tech and repair shops.">
+  <meta property="og:image" content="https://kwanja.co.ke/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Kwanja: track repair balances and get paid">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://kwanja.co.ke/#org","name":"Kwanja","url":"https://kwanja.co.ke/","logo":"https://kwanja.co.ke/icon-512.png","areaServed":{"@type":"City","name":"Nairobi"}},{"@type":"WebSite","@id":"https://kwanja.co.ke/#site","url":"https://kwanja.co.ke/","name":"Kwanja","inLanguage":"en-KE","publisher":{"@id":"https://kwanja.co.ke/#org"}},{"@type":"SoftwareApplication","name":"Kwanja","url":"https://kwanja.co.ke/","applicationCategory":"BusinessApplication","operatingSystem":"Web browser","description":"Track repair deposits, devices sold on credit and supplier bills in shillings. Remind customers by WhatsApp or phone. Built for Nairobi tech and repair shops.","publisher":{"@id":"https://kwanja.co.ke/#org"},"audience":{"@type":"BusinessAudience","audienceType":"Phone and computer repair shops, device retailers and parts sellers"},"featureList":["Repair balances and deposits","Device sales on credit","Supplier bills","WhatsApp and phone reminders","M-Pesa confirmation SMS reading","CSV import and export"]},{"@type":"FAQPage","@id":"https://kwanja.co.ke/#questions","mainEntity":[{"@type":"Question","name":"What is Kwanja?","acceptedAnswer":{"@type":"Answer","text":"Kwanja is a debt and repair-balance ledger for tech and repair shops in Nairobi. It records what customers owe you and what you owe suppliers, in Kenyan shillings."}},{"@type":"Question","name":"How do I remind a customer to pay?","acceptedAnswer":{"@type":"Answer","text":"Choose Remind on the balance. Call the customer, or open a WhatsApp draft that you review and send yourself."}},{"@type":"Question","name":"Can I use Kwanja on my phone?","acceptedAnswer":{"@type":"Answer","text":"Yes. It runs in your phone’s browser, and you can install it to your home screen."}},{"@type":"Question","name":"Does Kwanja collect or hold money?","acceptedAnswer":{"@type":"Answer","text":"Payments happen through your usual channels. Kwanja records the amounts and helps you prepare reminders."}},{"@type":"Question","name":"Can I track supplier debts too?","acceptedAnswer":{"@type":"Answer","text":"Yes. The ledger keeps money owed to you separate from money you owe. Both support partial payments."}},{"@type":"Question","name":"Do I need to connect my M-Pesa account?","acceptedAnswer":{"@type":"Answer","text":"No. You can enter payments yourself or paste a supported confirmation SMS. You review what Kwanja extracts before a payment is recorded."}},{"@type":"Question","name":"Can I download my records?","acceptedAnswer":{"@type":"Answer","text":"Yes. Export the ledger to CSV for your records or to open in a spreadsheet."}}]}]}</script>
   <link rel="icon" href="logo/kwanja-mark.svg" type="image/svg+xml">
   <link rel="preload" href="fonts/dm-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <link rel="stylesheet" href="ledger.879bf31dfea90e43.css">
-  <link rel="stylesheet" href="public.3d5e2eb61110ac3b.css">
+  <link rel="stylesheet" href="ledger.43284e7c9fff3ae6.css">
+  <link rel="stylesheet" href="public.776741fbfadcf481.css">
   <script src="config.e29e0d7d06cd27e2.js"></script>
-  <script src="ledger.aec533a5e5f458dd.js" defer></script>
+  <script src="ledger.d445ff989a3b8e56.js" defer></script>
 </head>
 <body class="is-welcome">
   <svg xmlns="http://www.w3.org/2000/svg" class="icon-library" aria-hidden="true">
@@ -45,7 +59,7 @@
     <symbol id="i-phone" viewBox="0 0 24 24"><path d="M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384"/></symbol>
     <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></symbol>
     <symbol id="i-more" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></symbol>
-    <symbol id="i-whatsapp" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/></symbol>
+    <symbol id="i-whatsapp" viewBox="0 0 24 24"><circle cx="12" cy="12" r="12" fill="#25d366" stroke="none"/><path fill="#fff" stroke="none" transform="translate(4.4 4.4) scale(.633)" d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/></symbol>
     <symbol id="i-apple" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></symbol>
     <symbol id="i-google" viewBox="0 0 48 48"><path stroke="none" fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path stroke="none" fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path stroke="none" fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path stroke="none" fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></symbol>
   </svg>
@@ -180,7 +194,7 @@
             <p class="lede">Record deposits, pickup dates and device sales on credit. See what each customer still owes when they return to your shop.</p>
             <div class="hero-actions"><a class="pill primary large" href="#signup">Create account</a><a class="pill light large" href="#repair-demo">Try a repair demo</a></div>
             <button class="public-demo link" type="button" data-action="skip" hidden>Explore the demo ledger</button>
-            <ul class="hero-facts"><li><svg class="icon" aria-hidden="true"><use href="#i-whatsapp"/></svg>WhatsApp reminders</li><li><svg class="icon" aria-hidden="true"><use href="#i-wallet"/></svg>Reads M-Pesa SMS</li><li><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>CSV export</li></ul>
+            <ul class="hero-facts"><li><svg class="icon" aria-hidden="true"><use href="#i-whatsapp"/></svg>WhatsApp reminders</li><li><img class="mpesa-logo" src="brands/mpesa.svg" alt="" width="30" height="16">Reads M-Pesa SMS</li><li><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>CSV export</li></ul>
           </div>
           <div class="stage">
           <figure class="phone" aria-label="Example ledger showing customer and supplier balances">
@@ -237,6 +251,9 @@
         <section class="public-width public-section" id="questions" aria-labelledby="faq-heading">
           <div class="section-intro"><h2 id="faq-heading">Common questions</h2><p class="section-lede">Straight answers before you sign up.</p></div>
           <div class="public-faq">
+            <details><summary>What is Kwanja?</summary><p>Kwanja is a debt and repair-balance ledger for tech and repair shops in Nairobi. It records what customers owe you and what you owe suppliers, in Kenyan shillings.</p></details>
+            <details><summary>How do I remind a customer to pay?</summary><p>Choose Remind on the balance. Call the customer, or open a WhatsApp draft that you review and send yourself.</p></details>
+            <details><summary>Can I use Kwanja on my phone?</summary><p>Yes. It runs in your phone’s browser, and you can install it to your home screen.</p></details>
             <details><summary>Does Kwanja collect or hold money?</summary><p>Payments happen through your usual channels. Kwanja records the amounts and helps you prepare reminders.</p></details>
             <details><summary>Can I track supplier debts too?</summary><p>Yes. The ledger keeps money owed to you separate from money you owe. Both support partial payments.</p></details>
             <details><summary>Do I need to connect my M-Pesa account?</summary><p>No. You can enter payments yourself or paste a supported confirmation SMS. You review what Kwanja extracts before a payment is recorded.</p></details>
