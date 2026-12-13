@@ -21,7 +21,7 @@ const numberFormat = new Intl.NumberFormat('en-KE');
 const decimalFormat = new Intl.NumberFormat('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const directions = { receivable: 'Owed to you', payable: 'You owe' };
 const entryKinds = { repair: 'Repair', device_sale: 'Device sale', parts: 'Parts', other: 'Other' };
-const pageTitles = { overview: 'Overview', ledger: 'Ledger', contacts: 'Contacts', settings: 'Settings' };
+const pageTitles = { overview: 'Overview', ledger: 'Ledger', contacts: 'Contacts', settings: 'Settings', history: 'History', closing: 'Close the day' };
 const escape = (value) => String(value).replace(/[&<>"']/g, (char) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 })[char]);
@@ -198,7 +198,8 @@ async function submitToApi(form, path, payload, idempotent = true) {
   const buttons = [...form.querySelectorAll('button:not(:disabled)'), dialog.querySelector('[data-action="close"]')];
   buttons.forEach((button) => { button.disabled = true; });
   try {
-    return await (await api(path, { method: 'POST', headers, body: data })).json();
+    const response = await api(path, { method: 'POST', headers, body: data });
+    return response.status === 204 ? true : await response.json();
   } catch (error) {
     showError(form, error.message === 'Failed to fetch' ? 'Connection lost. Try again when you are back online.' : error.message);
     return null;
@@ -325,10 +326,119 @@ function renderOverview() {
   byId('shop-name').textContent = businessName || 'Kwanja';
 }
 
+// Today's business. Shown only when the server offers the finance records; all sums come from it.
+let financeReady = false;
+let dayPeriod = 'today';
+let dayRange = null;
+let dayItems = [];
+const txnIndex = new Map();
+let dayRequest = 0;
+const methodNames = { mpesa: 'M-Pesa', cash: 'Cash', bank: 'Bank', unknown: 'Method not noted' };
+const purposeNames = { sale: 'Sale', debt: 'Debt paid', deposit: 'Deposit', expense: 'Expense', stock: 'Stock', supplier: 'Supplier paid', fee: 'Charges', withdrawal: 'Owner took money', refund: 'Refund', transfer: 'Moved money', credit: 'Sold on credit' };
+const clockFormat = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Nairobi', hour: '2-digit', minute: '2-digit' });
+
+function periodRange() {
+  if (dayPeriod === 'dates' && dayRange) return dayRange;
+  const end = localDate();
+  if (dayPeriod === 'yesterday') return [daysFromToday(-1), daysFromToday(-1)];
+  if (dayPeriod === 'week') return [daysFromToday(-((new Date(`${end}T00:00:00`).getDay() + 6) % 7)), end];
+  if (dayPeriod === 'month') return [`${end.slice(0, 8)}01`, end];
+  return [end, end];
+}
+
+const signedMoney = (cents) => `${cents > 0 ? '+' : cents < 0 ? '\u2212' : ''}${money(Math.abs(cents))}`;
+
+function moneyRow(item) {
+  const title = item.purpose === 'transfer' ? `Moved ${item.flow === 'out' ? 'from' : 'to'} ${methodNames[item.method]}` : item.description || item.category || purposeNames[item.purpose];
+  const detail = [purposeNames[item.purpose], item.contact, methodNames[item.method], item.date === localDate() ? clockFormat.format(new Date(item.created_at)) : displayDate(item.date)]
+    .filter((part, index, parts) => part && part !== title && parts.indexOf(part) === index).join(' · ');
+  const amount = item.flow ? signedMoney(item.flow === 'in' ? item.cents : -item.cents) : money(item.cents);
+  txnIndex.set(item.id, item);
+  return html`<button type="button" data-action="txn" data-id="${item.id}" class="money-row" data-flow="${item.flow || 'credit'}" data-removed="${item.reversed}">
+    <span class="row-main"><strong>${escape(title)}</strong><small>${escape(item.reversed ? `${t('Removed')} · ${detail}` : detail)}</small></span>
+    <b class="day-money">${amount}</b></button>`;
+}
+
+const dayLists = {
+  received: ['Money received', (item) => item.flow === 'in' && item.purpose !== 'transfer'],
+  sales: ['Sales', (item) => item.purpose === 'credit' || item.purpose === 'sale'],
+  spent: ['Money spent', (item) => ['expense', 'stock', 'supplier', 'fee'].includes(item.purpose)],
+  all: ['All transactions', () => true],
+};
+
+function paintDay(totals) {
+  const split = (by) => Object.entries(methodNames).filter(([key]) => key !== 'unknown' || by[key]).map(([key, name]) => `<span>${name} <b class="day-money">${formatAmount(by[key])}</b></span>`).join('');
+  const tile = (tone, label, cents, attributes) => html`<${attributes.startsWith('href') ? 'a' : 'button type="button"'} class="day-tile ${tone}" ${attributes}><span>${label}</span><strong class="day-money">${money(cents)}</strong></${attributes.startsWith('href') ? 'a' : 'button'}>`;
+  const extras = [['Refunded', totals.refunded_cents], ['Owner took', totals.withdrawn_cents], ['New balances owed', totals.new_credit_cents], ['Old debts collected', totals.recovered_cents]].filter(([, cents]) => cents);
+  const recent = dayItems.filter((item) => !item.correction).slice(0, 4);
+  byId('day-figures').innerHTML = html`
+    <button type="button" class="day-hero" data-action="day-list" data-list="received">
+      <span>Money received</span><strong class="day-money">${money(totals.received_cents)}</strong>
+      <span class="day-split">${split(totals.received_by)}</span>
+    </button>
+    <div class="day-tiles">
+      ${tile('sales', 'Sales', totals.sales_cents, 'data-action="day-list" data-list="sales"')}
+      ${tile('spent', 'Spent', totals.spent_cents, 'data-action="day-list" data-list="spent"')}
+      ${tile('owed', 'Owed to you', totals.receivable_cents, 'href="#ledger/receivable"')}
+      ${tile('owing', 'You owe', totals.payable_cents, 'href="#ledger/payable"')}
+    </div>
+    <div class="day-net"><span><strong>Net cash flow</strong><small>After money paid out</small></span><b class="day-money">${signedMoney(totals.net_cents)}</b></div>
+    <details class="net-help"><summary>What is this?</summary><p>Money that came in, less money that went out. It is not profit: stock you still have and money owed to you are not in it.</p></details>
+    ${extras.length ? `<dl class="day-extras">${extras.map(([label, cents]) => `<div><dt>${label}</dt><dd class="day-money">${money(cents)}</dd></div>`).join('')}</dl>` : ''}
+    <a class="button primary close-day-link" href="#closing">Close the day</a>
+    <div class="section-head"><h2>Transactions</h2><a class="more" href="#history">See all</a></div>
+    <div class="money-list">${recent.map(moneyRow).join('') || empty('No money recorded in this period.')}</div>`;
+}
+
+async function renderDay() {
+  const [start, end] = periodRange();
+  const request = ++dayRequest;
+  byId('day-title').textContent = { today: 'Today', yesterday: 'Yesterday', week: 'This week', month: 'This month', dates: 'Chosen dates' }[dayPeriod];
+  byId('day-date').textContent = start === end ? displayDate(start) : `${displayDate(start)} – ${displayDate(end)}`;
+  byId('day').querySelectorAll('.day-periods button').forEach((button) => button.setAttribute('aria-pressed', String((button.dataset.period || 'dates') === dayPeriod)));
+  const error = byId('day-error');
+  try {
+    const query = `?start=${start}&end=${end}`;
+    const [totals, items] = await Promise.all(['/overview', '/transactions'].map(async (path) => (await api(path + query)).json()));
+    if (request !== dayRequest) return;
+    dayItems = items;
+    error.hidden = true;
+    paintDay(totals);
+  } catch (failure) {
+    if (request !== dayRequest) return;
+    byId('day-figures').innerHTML = '';
+    error.textContent = failure.message;
+    error.hidden = false;
+  }
+}
+
+function showDayList(name) {
+  const [title, keep] = dayLists[name];
+  const rows = dayItems.filter((item) => !item.correction && keep(item));
+  showDialog(t(title), `<div class="money-list">${rows.map(moneyRow).join('') || empty('Nothing recorded in this period.')}</div>`);
+}
+
+function showDayDates() {
+  const [start, end] = periodRange();
+  showDialog(t('Choose dates'), html`<form id="day-dates-form" class="form">
+    <label class="field"><span>From</span><input type="date" name="start" required value="${start}" max="${localDate()}"></label>
+    <label class="field"><span>To</span><input type="date" name="end" required value="${end}" max="${localDate()}"></label>
+    <button class="pill primary block" type="submit">Show</button></form>`);
+  byId('day-dates-form').addEventListener('submit', (event) => {
+    event.preventDefault();
+    const values = new FormData(event.target);
+    dayRange = [values.get('start'), values.get('end')].sort();
+    dayPeriod = 'dates';
+    dialog.close();
+    renderDay();
+  });
+}
+
 function route() {
   const [page, filter] = location.hash.slice(1).split('/');
   const selectedFilter = ['receivable', 'payable', 'paid'].includes(filter) || (filter === 'followup' && workshopLedger) ? filter : 'all';
-  return { page: Object.hasOwn(pageTitles, page) && byId(`${page}-view`) ? page : 'overview', filter: selectedFilter };
+  const offered = Object.hasOwn(pageTitles, page) && byId(`${page}-view`) && (financeReady || (page !== 'history' && page !== 'closing'));
+  return { page: offered ? page : 'overview', filter: selectedFilter };
 }
 
 function isWorkspaceRoute() {
@@ -444,6 +554,7 @@ function render() {
   }
   const overviewPrivacy = byId('overview-privacy');
   if (overviewPrivacy) overviewPrivacy.hidden = !apiReady || page !== 'overview';
+  document.querySelector('.fab').setAttribute('aria-label', financeReady ? 'Record' : 'Add debt');
   document.querySelectorAll('[data-nav]').forEach((link) => {
     if (link.dataset.nav === page) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
@@ -455,11 +566,19 @@ function render() {
   byId('settings-import').hidden = !apiMode || !workshopLedger;
   byId('account').querySelector('[data-action="account-security"]').hidden = !passwordAuthEnabled();
   byId('follow-filter').hidden = !workshopLedger;
+  byId('closing-date').max = byId('history-start').max = byId('history-end').max = localDate();
   byId('page-title').textContent = t(pageTitles[page]);
   byId('page-context').textContent = page === 'overview' && authMode !== 'clerk' ? `${businessName} · ${t('Demo workspace')}` : businessName;
   if (page === 'overview') renderOverview();
+  const dayOn = financeReady && apiReady;
+  byId('day').hidden = !dayOn;
+  byId('overview-view').classList.toggle('has-day', dayOn);
+  if (overviewPrivacy && dayOn) overviewPrivacy.hidden = true;
+  if (dayOn && page === 'overview') renderDay();
   if (page === 'ledger') renderLedger();
   if (page === 'contacts') renderContacts();
+  if (page === 'history' && apiReady) renderHistory();
+  if (page === 'closing' && apiReady) renderClosing();
 }
 
 function showDialog(title, content, focusSelector) {
@@ -474,7 +593,7 @@ function showDialog(title, content, focusSelector) {
 }
 
 const walkthroughSteps = [
-  ['Add your first debt', 'plus', 'Use the + button to log what a customer owes you or what you owe a supplier.'],
+  ['Add your first debt', 'plus', 'Use the + button to record sales, expenses, payments and what people owe.'],
   ['Record a payment', 'check', 'Open a ledger entry and choose Record payment. Enter the amount received or paid. A partial payment reduces the outstanding balance and appears in the payment history.'],
   ['Follow up on a balance', 'whatsapp', 'Check Follow up on Overview for customer balances due. Open a WhatsApp reminder to review the message before sending it.'],
 ];
@@ -730,6 +849,7 @@ function showPayment(amount = '', reference = '') {
     <p class="pay-left">${leftAfter(amount)}</p>
     <div class="pay-balance"><span class="pay-balance-icon">${icon('wallet')}</span><span><strong>${t('Balance')}</strong><small>${money(remaining)}</small></span><button type="button" data-action="chip" data-amount="${remaining / 100}">${t('Pay full')}</button></div>
     <div class="numpad">${['1', '2', '3', '4', '5', '6', '7', '8', '9', '000', '0'].map((key) => html`<button type="button" data-action="key" data-key="${key}">${key}</button>`).join('')}<button type="button" data-action="key" data-key="del" aria-label="Delete last digit">${icon('back')}</button></div>
+    ${financeReady ? choices('Payment method', 'method', payMethods, reference ? 'mpesa' : '') : ''}
     <p class="form-error" role="alert" hidden></p>
     <button class="button primary" type="submit">${t('Record payment')}</button>
     <div class="pay-links"><button type="button" data-action="sms">${mpesaLogo}${t('Paste M-Pesa SMS')}</button><button type="button" data-action="back">${t('Back')}</button></div>
@@ -883,7 +1003,9 @@ async function submitPayment(form, values) {
   }
   const reference = values.reference.trim();
   if (apiMode) {
-    const updated = await submitToApi(form, `/entries/${entry.id}/payments`, { cents, reference });
+    if (financeReady && !values.method) return showError(form, 'Choose how it was paid.');
+    const money = financeReady ? { method: values.method, source: reference && values.method === 'mpesa' ? 'sms' : 'manual' } : {};
+    const updated = await submitToApi(form, `/entries/${entry.id}/payments`, { cents, reference, ...money });
     if (!updated) return;
     saveLedger(entries.map((item) => item.id === entry.id ? updated : item), outstanding(updated) ? 'Payment recorded.' : 'Debt settled.');
     dialog.close();
@@ -1108,8 +1230,495 @@ async function copyReminder() {
   }
 }
 
+function showShopMenu() {
+  const item = (iconName, label, target, tone = '') => {
+    const content = html`<span class="tool-icon ${tone}">${icon(iconName)}</span><span>${label}</span>${icon('chevron')}`;
+    return target.startsWith('#') ? html`<a href="${target}" data-action="close">${content}</a>`
+      : html`<button type="button" data-action="${target}">${content}</button>`;
+  };
+  showDialog('Menu', html`<div class="shop-menu">
+    <h3>Business</h3>
+    <div>
+      ${financeReady ? item('wallet', 'Transaction history', '#history', 'blue') : ''}
+      ${financeReady ? item('check', 'Close the day', '#closing', 'green') : ''}
+      ${workshopLedger ? item('whatsapp', 'Follow-ups', '#ledger/followup', 'green') : ''}
+      ${item('files', apiMode && workshopLedger ? 'Import or export CSV' : 'Export CSV', apiMode && workshopLedger ? 'ledger-files' : 'export', 'orange')}
+    </div>
+    <h3>Account &amp; help</h3>
+    <div>
+      ${item('settings', 'Settings', '#settings')}
+      ${item('play', 'Take a quick tour', 'walkthrough')}
+    </div>
+  </div>`);
+}
+
+// Recording money. These screens need the finance records on the server.
+// Four everyday choices up front; the rest sit behind More.
+const saleCategories = [['Repairs', 'Accessories', 'Devices', 'Services'], ['Spare parts', 'Software', 'Other']];
+const expenseCategories = [['Stock', 'Transport', 'Rent', 'Electricity'], ['Internet', 'Salaries', 'M-Pesa charges', 'Business permits', 'Shop supplies', 'Owner took money', 'Other']];
+const expensePurpose = { Stock: 'stock', 'M-Pesa charges': 'fee', 'Owner took money': 'withdrawal' };
+const payMethods = [['mpesa', 'M-Pesa'], ['cash', 'Cash'], ['bank', 'Bank']];
+
+const choices = (legend, name, options, selected = '') => html`<fieldset class="choice"><legend>${legend}</legend><div>${options.map(([value, label]) => html`<label><input type="radio" name="${name}" value="${escape(value)}"${value === selected ? ' checked' : ''}><span>${escape(label)}</span></label>`).join('')}</div></fieldset>`;
+const amountField = (value = '') => html`<label class="amount-field"><span>Amount in KES</span><input name="amount" inputmode="decimal" autocomplete="off" required value="${escape(value)}" placeholder="0"></label>`;
+const textInput = (name, label, value = '', extra = 'maxlength="80"') => field(label, `<input name="${name}" autocomplete="off" value="${escape(value)}" ${extra}>`);
+const categoryField = (legend, [main, more]) => html`<div class="categories">
+    ${choices(legend, 'category', main.map((name) => [name, name])).replace('</div></fieldset>', '<button class="more-choice" type="button" data-action="more-categories" aria-expanded="false">More</button></div></fieldset>')}
+    <div data-more hidden>${choices('More categories', 'category', more.map((name) => [name, name]))}</div>
+    <div data-show="category=Other" hidden>${textInput('custom', 'Your category', '', 'maxlength="40"')}</div>
+  </div>`;
+const formEnd = (label) => html`<p class="form-error" role="alert" hidden></p><button class="button primary" type="submit">${label}</button>`;
+const typedCents = (value) => amountToCents(String(value || '').replace(/[,\s]/g, ''));
+
+function showQuickAdd() {
+  if (!apiReady) return;
+  const option = (action, tone, name, title, hint) => html`<button type="button" data-action="${action}"><span class="tool-icon ${tone}">${icon(name)}</span><span><strong>${title}</strong><small>${hint}</small></span></button>`;
+  showDialog('Record', html`<div class="quick-add">
+    ${option('new-sale', 'blue', 'plus', 'Sale', 'A repair, device or accessory')}
+    ${option('new-expense', 'orange', 'out', 'Expense', 'Stock, rent, transport and more')}
+    ${option('pick-payment', 'green', 'in', 'Payment', 'Against a balance already in the ledger')}
+    ${option('new', '', 'ledger', 'Old debt or bill', 'Money owed that is not a new sale')}
+    ${option('money-sms', 'green', 'files', 'Paste M-Pesa SMS', 'Fill in the amount and code for me')}
+    ${option('new-transfer', '', 'repeat', 'Move money', 'Between cash, M-Pesa and bank')}
+  </div>`);
+}
+
+function showSale(preset = {}) {
+  showDialog('New sale', html`<form class="form record" data-form="sale" data-source="${preset.reference ? 'sms' : 'manual'}">
+    ${amountField(preset.amount)}
+    ${categoryField('What was it?', saleCategories)}
+    ${choices('Payment', 'paid', [['all', 'Paid in full'], ['part', 'Partial'], ['later', 'On credit']], 'all')}
+    <div data-show="paid=part" hidden>${textInput('part', 'Amount paid now', '', 'inputmode="decimal"')}</div>
+    <dl class="live-sum" data-show="paid=part,later" hidden aria-live="polite"></dl>
+    <div data-slot="needed"></div>
+    <div data-show="paid=all,part">${choices('Payment method', 'method', [...payMethods, ['mixed', 'Mixed']], preset.reference ? 'mpesa' : '')}</div>
+    <div data-show="method=mixed" data-also="paid=all,part" hidden><div class="split-inputs">${payMethods.map(([key, name]) => textInput(`split_${key}`, name, '', 'inputmode="decimal"')).join('')}</div><p class="allocate" role="status"></p></div>
+    <details class="ref"><summary>Add details</summary>
+      <div data-slot="optional"><div data-customer>
+        ${textInput('contact', 'Customer name')}
+        ${textInput('phone', 'Customer phone', '', 'type="tel" maxlength="24"')}
+        <div data-show="paid=part,later" hidden>${textInput('due', 'Balance due on', '', 'type="date"')}</div>
+      </div></div>
+      ${textInput('description', 'What was sold or repaired', '', 'maxlength="120"')}
+      <label class="check"><input type="checkbox" name="done" checked><span>Work finished or goods handed over</span></label>
+      ${textInput('reference', 'M-Pesa code', preset.reference || '', 'maxlength="40"')}
+      ${textInput('date', 'Date of sale', localDate(), `type="date" max="${localDate()}"`)}
+    </details>
+    ${formEnd('Save sale')}</form>`, '[name=amount]');
+  syncRecordForm(dialogContent.querySelector('form'));
+}
+
+function showExpense(preset = {}) {
+  showDialog('New expense', html`<form class="form record" data-form="expense" data-source="${preset.reference ? 'sms' : 'manual'}">
+    ${amountField(preset.amount)}
+    ${categoryField('What for?', expenseCategories)}
+    ${choices('Payment method', 'method', payMethods, preset.reference ? 'mpesa' : '')}
+    <details class="ref"><summary>Add details</summary>
+      ${textInput('supplier', 'Paid to')}
+      ${textInput('description', 'Note', '', 'maxlength="120"')}
+      ${textInput('reference', 'M-Pesa code', preset.reference || '', 'maxlength="40"')}
+      ${textInput('date', 'Date paid', localDate(), `type="date" max="${localDate()}"`)}
+    </details>
+    ${formEnd('Save expense')}</form>`, '[name=amount]');
+}
+
+function showTransfer() {
+  showDialog('Move money', html`<form class="form record" data-form="transfer">
+    ${amountField()}
+    ${choices('From', 'source', payMethods)}
+    ${choices('To', 'target', payMethods)}
+    ${textInput('charge', 'Charge for moving it (if any)', '', 'inputmode="decimal"')}
+    <p class="help">This is not a sale or an expense. Only the charge counts as spending.</p>
+    ${formEnd('Move money')}</form>`, '[name=amount]');
+}
+
+async function submitTransfer(form, values) {
+  const cents = typedCents(values.amount);
+  const charge = (values.charge || '').trim() ? typedCents(values.charge) : 0;
+  if (!cents) return showError(form, 'Enter the amount.');
+  if (!values.source || !values.target) return showError(form, 'Choose where it came from and where it went.');
+  if (values.source === values.target) return showError(form, 'Choose two different places.');
+  if ((values.charge || '').trim() && !charge) return showError(form, 'Check the charge.');
+  const saved = await submitToApi(form, '/transfers', { cents, source_method: values.source, target_method: values.target, charge_cents: charge });
+  if (saved) await refreshAfterMoney('Money moved.');
+}
+
+function showMoneySms() {
+  showDialog('Paste M-Pesa SMS', html`<form class="form record" data-form="money-sms">
+    <p class="mpesa-head">${mpesaLogo}</p>
+    ${field('Confirmation message', '<textarea name="sms" rows="4" maxlength="1500" required></textarea>', 'Kwanja keeps the amount and code only.')}
+    ${formEnd('Read message')}</form>`, '[name=sms]');
+}
+
+async function submitMoneySms(form, values) {
+  const found = await submitToApi(form, '/mpesa/preview', { message: values.sms }, false);
+  if (!found) return;
+  const preset = { amount: String(found.cents / 100), reference: found.reference };
+  const incoming = found.direction === 'receivable';
+  showDialog('What was this?', html`<p class="sms-found"><strong class="day-money">${money(found.cents)}</strong> ${incoming ? 'received' : 'paid out'} · ${escape(found.reference)}</p>
+    <div class="quick-add">
+      <button type="button" data-action="sms-record"><span class="tool-icon blue">${icon('plus')}</span><span><strong>${incoming ? 'A new sale' : 'An expense'}</strong><small>${incoming ? 'Work or goods paid for now' : 'Something the shop paid for'}</small></span></button>
+      <button type="button" data-action="sms-debt"><span class="tool-icon green">${icon('ledger')}</span><span><strong>${incoming ? 'A customer paying a debt' : 'Paying a supplier debt'}</strong><small>Choose the balance</small></span></button>
+    </div>`);
+  dialogContent.querySelector('[data-action="sms-record"]').dataset.incoming = incoming ? '1' : '';
+  smsPreset = { ...preset, direction: found.direction };
+}
+let smsPreset = null;
+
+function pickSmsDebt() {
+  const open = sortedEntries().filter((entry) => entry.direction === smsPreset.direction && outstanding(entry) >= typedCents(smsPreset.amount));
+  showDialog('Which balance?', open.length ? html`<div class="search-results">${open.map((entry) => entryRow(entry).replace('data-action="detail"', 'data-action="sms-pay"')).join('')}</div>` : empty('No open balance is large enough for this payment.'));
+}
+
+async function refreshAfterMoney(message) {
+  dialog.close();
+  try {
+    saveLedger(await (await api('/entries')).json(), message);
+  } catch {
+    notify('Saved. Reload to see the latest balances.');
+  }
+}
+
+async function submitSale(form, values) {
+  const cents = typedCents(values.amount);
+  if (!cents) return showError(form, 'Enter the amount.');
+  const category = values.category === 'Other' ? (values.custom || '').trim() || 'Other' : values.category;
+  if (!values.category) return showError(form, 'Choose what it was.');
+  const paid = values.paid === 'later' ? 0 : values.paid === 'part' ? typedCents(values.part) : cents;
+  if (values.paid === 'part' && (!paid || paid >= cents)) return showError(form, 'Enter a part smaller than the total.');
+  let payments = [];
+  const code = (values.reference || '').trim();
+  const source = form.dataset.source;
+  if (paid) {
+    if (!values.method) return showError(form, 'Choose how it was paid.');
+    if (values.method === 'mixed') {
+      payments = payMethods.map(([method]) => ({ method, cents: typedCents(values[`split_${method}`]) })).filter((part) => part.cents);
+      if (payments.reduce((sum, part) => sum + part.cents, 0) !== paid) return showError(form, `The parts must add up to ${money(paid)}.`);
+    } else {
+      payments = [{ method: values.method, cents: paid }];
+    }
+    const mpesa = payments.find((part) => part.method === 'mpesa');
+    if (code && !mpesa) return showError(form, 'An M-Pesa code needs an M-Pesa payment.');
+    if (code) Object.assign(mpesa, { reference: code, source });
+  }
+  if (paid < cents && !values.contact.trim()) return showError(form, 'Add the customer’s name for the unpaid balance.');
+  const saved = await submitToApi(form, '/sales', {
+    cents, category, payments, contact: values.contact.trim(), description: values.description.trim(),
+    done: values.done === 'on', phone: values.phone.trim() || null,
+    due: (paid < cents && values.due) || null, date: values.date && values.date !== localDate() ? values.date : null,
+  });
+  if (saved) await refreshAfterMoney('Sale saved.');
+}
+
+async function submitExpense(form, values) {
+  const cents = typedCents(values.amount);
+  if (!cents) return showError(form, 'Enter the amount.');
+  const category = values.category === 'Other' ? (values.custom || '').trim() || 'Other' : values.category;
+  if (!values.category) return showError(form, 'Choose what it was for.');
+  if (!values.method) return showError(form, 'Choose how it was paid.');
+  const saved = await submitToApi(form, '/expenses', {
+    cents, category, method: values.method, purpose: expensePurpose[category] || 'expense',
+    supplier: values.supplier.trim(), description: values.description.trim(), reference: values.reference.trim(),
+    source: form.dataset.source, date: values.date && values.date !== localDate() ? values.date : null,
+  });
+  if (saved) await refreshAfterMoney('Expense saved.');
+}
+
+// Looking at one transaction, and putting it right.
+let openTxn = null;
+let openSale = null;
+
+async function showTxn(id) {
+  openTxn = txnIndex.get(id);
+  openSale = null;
+  if (openTxn.sale_id) {
+    try {
+      openSale = await (await api(`/sales/${openTxn.sale_id}`)).json();
+    } catch (error) {
+      return notify(error.message);
+    }
+  }
+  const item = openTxn;
+  const rows = [['Type', purposeNames[item.purpose]], ['Paid by', methodNames[item.method]], ['Name', item.contact], ['Category', item.category],
+    ['Note', item.description], ['M-Pesa code', item.reference], ['Date', `${displayDate(item.date)}, ${clockFormat.format(new Date(item.created_at))}`],
+    ['Recorded from', item.source === 'sms' ? 'M-Pesa SMS' : item.source === 'statement' ? 'Statement' : 'Typed in']];
+  if (openSale) rows.push(['Sale total', money(openSale.cents)], ['Paid', money(openSale.paid_cents)], ['Still owed', money(openSale.outstanding_cents)], ['Work', openSale.earned_on ? 'Finished' : 'Not finished']);
+  const button = (name, label, tone = '') => `<button class="button ${tone}" type="button" data-action="txn-do" data-do="${name}">${label}</button>`;
+  const actions = [];
+  if (item.reversed) rows.push(['Removed', item.corrected_at ? `${displayDate(item.corrected_at.slice(0, 10))}, ${clockFormat.format(new Date(item.corrected_at))}` : 'Yes']);
+  if (openSale && !openSale.voided && !item.reversed) {
+    if (!openSale.earned_on) actions.push(button('done', 'Mark work finished', 'primary'), button('cancel', 'Cancel the job'));
+    else if (!openSale.outstanding_cents && openSale.paid_cents) actions.push(button('refund', 'Give a refund'));
+    actions.push(button('undo', 'Sale recorded by mistake'));
+  }
+  if (!item.reversed && !['sale', 'refund', 'credit'].includes(item.purpose)) actions.push(button('reverse', item.purpose === 'transfer' ? 'Moved by mistake' : 'Payment recorded by mistake'));
+  if (entries.some((entry) => entry.id === item.entry_id)) actions.push(`<button class="button" type="button" data-action="txn-ledger">Open in ledger</button>`);
+  showDialog('Transaction', html`<p class="sms-found"><strong class="day-money">${item.flow ? signedMoney(item.flow === 'in' ? item.cents : -item.cents) : money(item.cents)}</strong></p>
+    <dl class="txn-facts">${rows.filter(([, value]) => value).map(([label, value]) => `<div><dt>${label}</dt><dd${/KES/.test(value) ? ' class="day-money"' : ''}>${escape(value)}</dd></div>`).join('')}</dl>
+    <div class="txn-actions">${actions.join('')}</div>`);
+}
+
+function showTxnConfirm(action) {
+  const sale = openSale;
+  const copy = {
+    done: ['Mark work finished?', 'The sale counts from today.', 'Mark finished'],
+    cancel: ['Cancel this job?', sale?.paid_cents ? `${money(sale.paid_cents)} is returned to the customer today and the balance is removed.` : 'The balance is removed.', 'Cancel the job'],
+    refund: ['Give a refund', 'Money going back to the customer today.', 'Record refund'],
+    undo: ['Remove this sale?', 'Its money and balance are taken out of your figures. The history keeps a note of it.', 'Remove sale'],
+    reverse: ['Remove this entry?', 'It is taken out of your figures. The history keeps a note of it.', 'Remove'],
+  }[action];
+  showDialog(copy[0], html`<form class="form record" data-form="txn" data-do="${action}">
+    <p class="help">${copy[1]}</p>
+    ${action === 'refund' ? amountField(String(sale.paid_cents / 100)) : ''}
+    ${action === 'refund' || (action === 'cancel' && sale.paid_cents) ? choices('Returned by', 'method', payMethods) : ''}
+    ${formEnd(copy[2])}</form>`);
+}
+
+async function submitTxn(form, values) {
+  const action = form.dataset.do;
+  const needsMethod = action === 'refund' || (action === 'cancel' && openSale.paid_cents);
+  if (needsMethod && !values.method) return showError(form, 'Choose how the money went back.');
+  const cents = action === 'refund' ? typedCents(values.amount) : 0;
+  if (action === 'refund' && !cents) return showError(form, 'Enter the amount.');
+  const sale = `/sales/${openTxn.sale_id}`;
+  const [path, body] = {
+    done: [`${sale}/done`, {}],
+    cancel: [`${sale}/cancel`, { method: values.method || 'cash' }],
+    refund: [`${sale}/refunds`, { cents, method: values.method }],
+    undo: [`${sale}/undo`, {}],
+    reverse: [`/transactions/${openTxn.id}/reverse`, {}],
+  }[action];
+  const saved = await submitToApi(form, path, body);
+  if (saved) await refreshAfterMoney({ done: 'Marked finished.', cancel: 'Job cancelled.', refund: 'Refund recorded.', undo: 'Sale removed.', reverse: 'Entry removed.' }[action]);
+}
+
+// Show the parts of a record form that the current choices call for.
+function syncRecordForm(form) {
+  const matches = (rule) => {
+    const [name, values] = rule.split('=');
+    return values.split(',').includes(form.elements[name]?.value);
+  };
+  form.querySelectorAll('[data-show]').forEach((part) => {
+    part.hidden = !(matches(part.dataset.show) && (!part.dataset.also || matches(part.dataset.also)));
+  });
+  const customer = form.querySelector('[data-customer]');
+  if (!customer) return;
+  const paid = form.elements.paid.value;
+  const slot = form.querySelector(`[data-slot="${paid === 'all' ? 'optional' : 'needed'}"]`);
+  if (customer.parentElement !== slot) slot.append(customer);
+  updateSaleSums(form);
+}
+
+function updateSaleSums(form) {
+  const total = typedCents(form.elements.amount.value);
+  const paid = form.elements.paid.value === 'later' ? 0 : form.elements.paid.value === 'part' ? typedCents(form.elements.part.value) : total;
+  form.querySelector('.live-sum').innerHTML = [['Total sale', total], ['Paid now', paid], ['Balance remaining', Math.max(total - paid, 0)]]
+    .map(([label, cents]) => `<div><dt>${label}</dt><dd>${money(cents)}</dd></div>`).join('');
+  const given = payMethods.reduce((sum, [key]) => sum + typedCents(form.elements[`split_${key}`].value), 0);
+  const left = paid - given;
+  const note = form.querySelector('.allocate');
+  note.textContent = left > 0 ? `${money(left)} left to allocate` : left < 0 ? `${money(-left)} more than the payment` : paid ? 'All allocated' : '';
+  note.dataset.done = String(Boolean(paid) && !left);
+}
+
+// Transaction history: fetched for the chosen dates, then narrowed on the phone.
+const historyKinds = { all: 'All', sales: 'Sales', expenses: 'Expenses', deposits: 'Deposits', repayments: 'Debt payments', refunds: 'Refunds', transfers: 'Transfers' };
+const historyPurposes = { sales: ['sale', 'credit'], expenses: ['expense', 'stock', 'fee', 'supplier', 'withdrawal'], deposits: ['deposit'], repayments: ['debt', 'supplier'], refunds: ['refund'], transfers: ['transfer'] };
+const txnHistory = { start: '', end: '', kind: 'all', method: 'all', query: '', items: [], request: 0 };
+
+function historyMatches() {
+  const query = searchText(txnHistory.query);
+  const digits = query.replace(/[,\s]/g, '');
+  return txnHistory.items.filter((item) => !item.correction
+    && (txnHistory.kind === 'all' || historyPurposes[txnHistory.kind].includes(item.purpose))
+    && (txnHistory.method === 'all' || item.method === txnHistory.method)
+    && (!query || searchText(`${item.description} ${item.category} ${item.contact} ${item.reference}`).includes(query)
+      || (/^\d+(\.\d+)?$/.test(digits) && item.cents === amountToCents(digits))));
+}
+
+function paintHistory() {
+  const items = historyMatches();
+  const days = new Map();
+  items.forEach((item) => days.set(item.date, [...(days.get(item.date) || []), item]));
+  const sum = (list, flow) => list.filter((item) => item.flow === flow && !item.reversed && item.purpose !== 'transfer').reduce((total, item) => total + item.cents, 0);
+  byId('history-count').textContent = plural(items.length, 'transaction');
+  byId('history-list').innerHTML = [...days].map(([date, list]) => html`<section class="history-day">
+    <h2><span>${date === localDate() ? 'Today' : date === daysFromToday(-1) ? 'Yesterday' : displayDate(date)}</span><small class="day-money"><b class="in">In ${formatAmount(sum(list, 'in'))}</b><b class="out">Out ${formatAmount(sum(list, 'out'))}</b></small></h2>
+    <div class="money-list">${list.map(moneyRow).join('')}</div></section>`).join('') || empty('No transactions match.');
+}
+
+async function renderHistory() {
+  if (!txnHistory.start) Object.assign(txnHistory, { start: `${localDate().slice(0, 8)}01`, end: localDate() });
+  byId('history-start').value = txnHistory.start;
+  byId('history-end').value = txnHistory.end;
+  const request = ++txnHistory.request;
+  try {
+    const items = await (await api(`/transactions?start=${txnHistory.start}&end=${txnHistory.end}`)).json();
+    if (request !== txnHistory.request) return;
+    txnHistory.items = items;
+    paintHistory();
+  } catch (error) {
+    if (request === txnHistory.request) byId('history-list').innerHTML = empty(error.message);
+  }
+}
+
+function exportHistory() {
+  const items = historyMatches();
+  if (!items.length) return notify('There is nothing to export.');
+  const cell = (value) => {
+    const text = String(value);
+    return `"${(/^\s*[=+\-@]/.test(text) ? `'${text}` : text).replaceAll('"', '""')}"`;
+  };
+  const amount = (cents) => (cents / 100).toFixed(2);
+  const rows = items.map((item) => [item.date, clockFormat.format(new Date(item.created_at)), purposeNames[item.purpose], item.description, item.category, item.contact,
+    item.method ? methodNames[item.method] : '', item.flow === 'in' ? amount(item.cents) : '', item.flow === 'out' ? amount(item.cents) : '', item.flow ? '' : amount(item.cents), item.reference, item.reversed ? 'Removed' : '']);
+  const header = ['Date', 'Time', 'Type', 'Description', 'Category', 'Name', 'Method', 'Money in', 'Money out', 'Sold on credit', 'M-Pesa code', 'Status'];
+  downloadCsv(new Blob([[header, ...rows].map((row) => row.map(cell).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' }), `kwanja-transactions-${txnHistory.start}-to-${txnHistory.end}.csv`, 'Transactions exported.');
+}
+
+// Closing the day: count the till and compare it with the records.
+let closingDay = '';
+let closingData = null;
+let closingRequest = 0;
+
+function tillVerdict(difference) {
+  if (difference === 0) return ['good', 'The till balances.', 'The cash you counted matches your records.'];
+  if (difference < 0) return ['short', `${money(-difference)} short`, 'There is less cash than the records say. Check for an expense or a refund that was not recorded, or wrong change given.'];
+  return ['over', `${money(difference)} over`, 'There is more cash than the records say. Check for a sale or a payment that was not recorded.'];
+}
+
+function verdictHtml(difference) {
+  const [tone, title, why] = tillVerdict(difference);
+  return `<div class="verdict ${tone}"><strong>${title}</strong><p>${why}</p></div>`;
+}
+
+const sumRows = (rows) => `<dl class="close-rows">${rows.map(([label, value]) => `<div><dt>${label}</dt><dd class="day-money">${value}</dd></div>`).join('')}</dl>`;
+
+function updateTill() {
+  const form = byId('closing-form');
+  if (!form) return;
+  const { cash } = closingData.day;
+  const opening = form.elements.opening.value.trim();
+  const counted = form.elements.counted.value.trim();
+  const expected = typedCents(opening) + cash.in_cents - cash.out_cents;
+  byId('till-expected').textContent = opening ? money(expected) : 'Enter opening cash';
+  byId('till-result').innerHTML = opening && counted ? verdictHtml(typedCents(counted) - expected) : '';
+}
+
+function paintClosing() {
+  const { day, status, suggested_opening_cents: suggested, expected_at_close_cents: atClose, history: trail } = closingData;
+  const { cash } = day;
+  const closed = status === 'closed';
+  const moved = [['Cash received', money(cash.in_cents)], ['Cash paid out', money(cash.out_cents)]];
+  const changed = closed && atClose !== cash.expected_cents;
+  const till = closed
+    ? html`${sumRows([['Opening cash', money(cash.opening_cents)], ...moved, ['Expected closing cash', money(cash.expected_cents)], ['Cash counted', money(cash.counted_cents)]])}
+      ${verdictHtml(cash.counted_cents - cash.expected_cents)}
+      ${changed ? `<p class="close-note" role="status">Records changed after you closed. The till was expected to hold ${money(atClose)}; it is now ${money(cash.expected_cents)}.</p>` : ''}
+      <button class="button" type="button" data-action="reopen-day">Reopen day</button>`
+    : html`<form class="form" id="closing-form" data-suggested="${suggested ?? ''}">
+      ${textInput('opening', 'Opening cash', suggested === null ? '' : suggested / 100, 'inputmode="decimal" required')}
+      ${sumRows(moved)}
+      <div class="till-expected"><span>Expected closing cash</span><strong id="till-expected" class="day-money"></strong></div>
+      ${textInput('counted', 'Cash you counted', '', 'inputmode="decimal" required')}
+      <div id="till-result" aria-live="polite"></div>
+      <p class="form-error" role="alert" hidden></p>
+      <button class="button primary" type="submit">Close day</button></form>`;
+  const unknown = day.moved_in.unknown || day.moved_out.unknown;
+  byId('closing-body').innerHTML = html`
+    <p class="close-status" data-status="${status}">${{ open: 'Not closed yet', closed: 'Closed', reopened: 'Reopened, count again' }[status]}</p>
+    <section class="close-card"><h2>Cash in the till</h2>${till}</section>
+    ${unknown ? `<p class="close-note">Payments with no method noted (${money(day.moved_in.unknown)} in, ${money(day.moved_out.unknown)} out) are not counted as cash.</p>` : ''}
+    <section class="close-card"><h2>The day</h2>${sumRows([['Sales', money(day.sales_cents)], ['Expenses', money(day.spent_cents)], ['Debt recovered', money(day.recovered_cents)], ['New balances owed', money(day.new_credit_cents)], ['Refunds', money(day.refunded_cents)], ['Owner took', money(day.withdrawn_cents)], ['Net cash flow', signedMoney(day.net_cents)]])}</section>
+    <section class="close-card"><h2>M-Pesa and bank</h2>${sumRows([['M-Pesa received', money(day.moved_in.mpesa)], ['M-Pesa paid out', money(day.moved_out.mpesa)], ['Bank received', money(day.moved_in.bank)], ['Bank paid out', money(day.moved_out.bank)]])}</section>
+    ${trail.length ? html`<section class="close-card"><h2>History of this day</h2>${sumRows(trail.map((event) => [`${event.action === 'closed' ? 'Closed' : 'Reopened'} ${displayDate(event.at.slice(0, 10))}, ${clockFormat.format(new Date(event.at))}`, event.action === 'closed' ? (event.difference_cents ? `${money(Math.abs(event.difference_cents))} ${event.difference_cents < 0 ? 'short' : 'over'}` : 'Balanced') : '']))}</section>` : ''}`;
+  updateTill();
+}
+
+async function renderClosing() {
+  closingDay ||= localDate();
+  byId('closing-date').value = closingDay;
+  const request = ++closingRequest;
+  try {
+    const data = await (await api(`/day-close?day=${closingDay}`)).json();
+    if (request !== closingRequest) return;
+    closingData = data;
+    paintClosing();
+  } catch (error) {
+    if (request === closingRequest) byId('closing-body').innerHTML = empty(error.message);
+  }
+}
+
+async function submitClosing(form) {
+  const opening = form.elements.opening.value.trim();
+  const counted = form.elements.counted.value.trim();
+  const valid = (value) => typedCents(value) > 0 || /^0(\.0{1,2})?$/.test(value);
+  if (!valid(opening) || !valid(counted)) return showError(form, 'Enter the opening cash and the cash you counted. Use 0 if there is none.');
+  if (!navigator.onLine) return showError(form, 'You’re offline. Try again when you reconnect.');
+  const saved = await submitToApi(form, '/day-close', { date: closingDay, opening_cents: typedCents(opening), counted_cents: typedCents(counted) });
+  if (saved) await renderClosing();
+}
+
+async function reopenDay(button) {
+  button.disabled = true;
+  try {
+    await api('/day-close/reopen', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ date: closingDay }) });
+    await renderClosing();
+  } catch (error) {
+    button.disabled = false;
+    notify(error.message);
+  }
+}
+
+byId('history-view').addEventListener('input', (event) => {
+  if (event.target.id === 'history-query') { txnHistory.query = event.target.value; paintHistory(); }
+});
+byId('history-view').addEventListener('change', (event) => {
+  const { id, value } = event.target;
+  if (id === 'history-method') { txnHistory.method = value; paintHistory(); }
+  if (id === 'history-kind') { txnHistory.kind = value; paintHistory(); }
+  if ((id === 'history-start' || id === 'history-end') && value) {
+    txnHistory[id === 'history-start' ? 'start' : 'end'] = value;
+    if (txnHistory.start > txnHistory.end) txnHistory[id === 'history-start' ? 'end' : 'start'] = value;
+    renderHistory();
+  }
+});
+byId('closing-view').addEventListener('input', updateTill);
+byId('closing-view').addEventListener('change', (event) => {
+  if (event.target.id === 'closing-date' && event.target.value) { closingDay = event.target.value; renderClosing(); }
+});
+byId('closing-view').addEventListener('submit', (event) => {
+  event.preventDefault();
+  if (!event.target.dataset.busy) submitClosing(event.target);
+});
+
 const clickActions = {
+  'history-export': exportHistory,
+  'reopen-day': reopenDay,
+  'new-sale': () => showSale(),
+  'new-expense': () => showExpense(),
+  'new-transfer': () => showTransfer(),
+  'more-categories': (button) => {
+    button.setAttribute('aria-expanded', 'true');
+    button.hidden = true;
+    button.closest('.categories').querySelector('[data-more]').hidden = false;
+  },
+  'money-sms': showMoneySms,
+  'sms-record': (button) => (button.dataset.incoming ? showSale(smsPreset) : showExpense(smsPreset)),
+  'sms-debt': pickSmsDebt,
+  'sms-pay': (button) => {
+    activeEntry = entries.find((entry) => String(entry.id) === button.dataset.entry);
+    if (activeEntry) showPayment(smsPreset.amount, smsPreset.reference);
+  },
+  txn: (button) => showTxn(button.dataset.id),
+  'txn-do': (button) => showTxnConfirm(button.dataset.do),
+  'txn-ledger': () => showDetail(entries.find((entry) => entry.id === openTxn.entry_id)),
+  'shop-menu': showShopMenu,
+  'day-period': (button) => { dayPeriod = button.dataset.period; renderDay(); },
+  'day-dates': () => showDayDates(),
+  'day-list': (button) => showDayList(button.dataset.list),
   new: (button) => {
+    if (financeReady && button?.classList.contains('fab')) return showQuickAdd();
     showNew();
     if (button?.dataset.direction !== 'payable') return;
     const radio = dialog.querySelector('[name="direction"][value="payable"]');
@@ -1180,7 +1789,7 @@ const clickActions = {
 };
 const submitActions = {
   new: submitNew, payment: submitPayment, sms: submitSms, reminder: submitReminder,
-  'follow-up': submitFollowUp, 'import-preview': previewImport, 'import-save': saveImport, export: exportLedger,
+  'follow-up': submitFollowUp, sale: submitSale, expense: submitExpense, 'money-sms': submitMoneySms, transfer: submitTransfer, txn: submitTxn, 'import-preview': previewImport, 'import-save': saveImport, export: exportLedger,
 };
 
 let installPrompt;
@@ -1434,6 +2043,7 @@ async function bootApi() {
   try {
     const config = await (await api('/config')).json();
     workshopLedger = config.workshop_ledger === true;
+    financeReady = config.finance === true;
     if (config.auth === 'demo') {
       authMode = 'demo';
       if (isWorkspaceRoute()) return finishDemo();
@@ -1825,7 +2435,15 @@ dialog.addEventListener('submit', (event) => {
   submitActions[form.dataset.form](form, Object.fromEntries(new FormData(form)));
 });
 
+dialog.addEventListener('input', (event) => {
+  const form = event.target.closest('form[data-form="sale"]');
+  if (form) updateSaleSums(form);
+});
+
 dialog.addEventListener('change', (event) => {
+  const recordForm = event.target.closest('form.record');
+  if (recordForm) syncRecordForm(recordForm);
+  if (event.target.closest('.choice')) { const note = event.target.form.querySelector('.form-error'); if (note) note.hidden = true; }
   const direction = event.target;
   if (direction.name !== 'direction' || direction.form.dataset.form !== 'new') return;
   const deposit = direction.form.elements.deposit;

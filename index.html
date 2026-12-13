@@ -28,10 +28,10 @@
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <link rel="stylesheet" href="ledger.18da6230a893671b.css">
+  <link rel="stylesheet" href="ledger.5b3381ff364857af.css">
   <link rel="stylesheet" href="public.eabf29516dbe8cd6.css">
   <script src="config.e29e0d7d06cd27e2.js"></script>
-  <script src="ledger.cc01e3dc1d243780.js" defer></script>
+  <script src="ledger.4ec691e9cefe836c.js" defer></script>
 </head>
 <body class="is-welcome">
   <svg xmlns="http://www.w3.org/2000/svg" class="icon-library" aria-hidden="true">
@@ -70,7 +70,9 @@
       <header class="topbar">
         <a class="brand brand-shop" href="#overview" aria-label="Kwanja overview"><img src="logo/kwanja-mark.svg" alt=""><span id="shop-name">Kwanja</span></a>
         <span class="spacer"></span>
-        <a class="round settings-link" href="#settings" data-nav="settings" aria-label="Settings"><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg></a>
+        <button class="shop-trigger" type="button" data-action="shop-menu" aria-haspopup="dialog" aria-controls="dialog">
+          <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5h18M3 12h18M3 19h18"/></svg>Menu
+        </button>
       </header>
 
       <p id="workspace-offline" class="connection-status offline-status" role="status" hidden>You’re offline. You can view and export current results from the ledger already loaded. Reconnect to save changes, import files, or export the full ledger.</p>
@@ -79,6 +81,22 @@
       <div id="overview-view">
         <h1 class="sr-only" id="page-title">Overview</h1>
         <p class="sr-only" id="page-context"></p>
+        <section id="day" aria-labelledby="day-title" hidden>
+          <div class="day-top">
+            <h2 id="day-title">Today</h2>
+            <span id="day-date"></span>
+            <button class="privacy" type="button" data-action="privacy" aria-pressed="false" aria-label="Hide amounts"><svg class="icon" aria-hidden="true"><use href="#i-eye"/></svg></button>
+          </div>
+          <div class="day-periods" role="group" aria-label="Period">
+            <button type="button" data-action="day-period" data-period="today">Today</button>
+            <button type="button" data-action="day-period" data-period="yesterday">Yesterday</button>
+            <button type="button" data-action="day-period" data-period="week">Week</button>
+            <button type="button" data-action="day-period" data-period="month">Month</button>
+            <button type="button" data-action="day-dates" aria-label="Choose dates" title="Choose dates"><svg class="icon" aria-hidden="true"><use href="#i-calendar"/></svg></button>
+          </div>
+          <p id="day-error" class="connection-status" role="status" hidden></p>
+          <div id="day-figures" aria-live="polite"></div>
+        </section>
         <section class="wallets" aria-label="Ledger balances">
           <div class="balance-card balance-top">
             <a class="hero-balance" href="#ledger/receivable">
@@ -114,6 +132,32 @@
           <div id="recent-list" class="list"></div>
         </section>
       </div>
+
+      <section id="history-view" aria-label="Transaction history" hidden>
+        <div class="records-title">
+          <h1 class="view-title">History</h1>
+          <button class="file-action" type="button" data-action="history-export">
+            <svg class="icon" aria-hidden="true"><use href="#i-files"/></svg>Export CSV
+          </button>
+        </div>
+        <label class="search"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><input id="history-query" type="search" placeholder="Name, amount or M-Pesa code" aria-label="Search by description, customer, amount or M-Pesa code" autocomplete="off"></label>
+        <div class="history-filters">
+          <label><span>From</span><input id="history-start" type="date"></label>
+          <label><span>To</span><input id="history-end" type="date"></label>
+          <label><span>Type</span><select id="history-kind"><option value="all">All</option><option value="sales">Sales</option><option value="expenses">Expenses</option><option value="deposits">Deposits</option><option value="repayments">Debt payments</option><option value="refunds">Refunds</option><option value="transfers">Transfers</option></select></label>
+          <label><span>Method</span><select id="history-method"><option value="all">All</option><option value="mpesa">M-Pesa</option><option value="cash">Cash</option><option value="bank">Bank</option></select></label>
+        </div>
+        <p id="history-count" role="status"></p>
+        <div id="history-list"></div>
+      </section>
+
+      <section id="closing-view" aria-label="Close the day" hidden>
+        <div class="records-title">
+          <h1 class="view-title">Close the day</h1>
+          <label class="close-date"><span class="sr-only">Day</span><input id="closing-date" type="date"></label>
+        </div>
+        <div id="closing-body"></div>
+      </section>
 
       <section id="ledger-view" aria-label="Ledger entries" hidden>
         <div class="records-title">
