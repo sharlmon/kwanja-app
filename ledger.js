@@ -332,6 +332,7 @@ function renderOverview() {
 let financeReady = false;
 let emailReady = false;
 let profileReady = false;
+let invoicesReady = false;
 let dayPeriod = 'today';
 let dayRange = null;
 let dayItems = [];
@@ -419,7 +420,7 @@ async function renderDay() {
 function showDayList(name) {
   const [title, keep] = dayLists[name];
   const rows = dayItems.filter((item) => !item.correction && keep(item));
-  showDialog(t(title), `<div class="money-list">${rows.map(moneyRow).join('') || empty('Nothing recorded in this period.')}</div>`);
+  showDialog(t(title), `<div class="money-list">${rows.map(moneyRow).join('') || empty('Nothing recorded in this period.')}</div>`, null, 'float');
 }
 
 function showDayDates() {
@@ -586,7 +587,7 @@ function render() {
   if (page === 'notifications' && apiReady) renderNotifications();
 }
 
-function showDialog(title, content, focusSelector, kind = '') {
+function showDialog(title, content, focusSelector, kind = 'float') {
   if (!dialog.open) returnFocus = document.activeElement;
   dialog.className = kind;
   dialog.querySelector('.discard-bar')?.remove();
@@ -603,7 +604,8 @@ function showDialog(title, content, focusSelector, kind = '') {
 function walkthroughSteps() {
   return [
     ['Record your money', 'plus', financeReady
-      ? 'Tap + to record a sale, an expense, a payment or a debt. A sale can be paid in full, in part or on credit.'
+      ? (invoicesReady ? 'Tap + to record a sale, an invoice, an expense or a payment. A sale can be paid in full, in part or on credit.'
+        : 'Tap + to record a sale, an expense, a payment or a debt. A sale can be paid in full, in part or on credit.')
       : 'Tap + to add a debt. For a repair, you can include the job reference, deposit and pickup date.'],
     ['Print a receipt', 'files', financeReady
       ? 'After saving a sale, tap Generate receipt. Share it on WhatsApp or download it as a PDF.'
@@ -930,7 +932,8 @@ function unsavedForm() {
 
 function askDiscard() {
   if (!dialog.querySelector('.discard-bar')) {
-    const what = dialogContent.querySelector('form').dataset.form;
+    const form = dialogContent.querySelector('form[data-dirty]').dataset.form;
+    const what = { new: 'debt', 'follow-up': 'change', 'import-save': 'import', sms: 'message', 'money-sms': 'message', reminder: 'message', profile: 'change', txn: 'change' }[form] || form;
     dialog.querySelector('.dialog-heading').insertAdjacentHTML('beforeend', `<div class="discard-bar" role="alert"><b>Discard this ${what}?</b><button type="button" data-action="keep-editing">Keep editing</button><button type="button" data-action="discard">Discard</button></div>`);
   }
   dialog.scrollTop = 0;
@@ -1285,6 +1288,7 @@ function showShopMenu() {
     ${group('Business', [
       item('home', 'Overview', '#overview'),
       financeReady && item('wallet', 'Transactions', '#history'),
+      invoicesReady && item('files', 'Invoices', 'invoices'),
       workshopLedger && item('whatsapp', 'Follow-ups', '#ledger/followup'),
       financeReady && item('check', 'Close the day', '#closing'),
     ])}
@@ -1324,6 +1328,7 @@ function showQuickAdd() {
   const fab = document.querySelector('.dock .fab').getBoundingClientRect();
   showDialog('Record', html`<div class="quick-add">
     ${option('new-sale', 'blue', 'plus', 'Sale', 'A repair, device or accessory')}
+    ${invoicesReady ? option('new-invoice', 'blue', 'files', 'Invoice', 'Bill a customer to pay later') : ''}
     ${option('new-expense', 'orange', 'out', 'Expense', 'Stock, rent, transport and more')}
     ${option('pick-payment', 'green', 'in', 'Payment', 'Against a balance already in the ledger')}
     ${option('new', '', 'ledger', 'Old debt or bill', 'Money owed that is not a new sale')}
@@ -1484,7 +1489,7 @@ async function submitExpense(form, values) {
 // Drawn once on a canvas, so the preview, the picture and the PDF are the same thing.
 let slip = null;
 // Numbered by the server, one series for each shop. Without it, taken from the record itself.
-const receiptNumber = () => (slip.number ? `RCT-${String(slip.number).padStart(5, '0')}` : `KJ-${String(slip.id).replace(/-/g, '').slice(-6).toUpperCase()}`);
+const receiptNumber = () => (slip.invoice ? `INV-${String(slip.invoice.number).padStart(5, '0')}` : slip.number ? `RCT-${String(slip.number).padStart(5, '0')}` : `KJ-${String(slip.id).replace(/-/g, '').slice(-6).toUpperCase()}`);
 const plainKes = (cents) => `KES ${formatAmount(cents)}`;
 // Real figures: the customer's copy is only drawn while amounts are visible.
 const kesAlways = plainKes;
@@ -1532,8 +1537,9 @@ function slipRows() {
 
 function slipText() {
   const { rows, balance } = slipRows();
-  return [`${businessName} — receipt ${receiptNumber()}`, shop.location, shop.phone, slip.customer && `Customer: ${slip.customer}`, slip.service && `For: ${slip.service}`,
-    `Date: ${slipDate(slip.date)}`, ...rows.map(([label, cents]) => `${label}: ${kesAlways(cents)}`),
+  return [`${businessName} — ${slip.invoice ? 'invoice' : 'receipt'} ${receiptNumber()}`, shop.location, shop.phone, slip.customer && `Customer: ${slip.customer}`, slip.service && `For: ${slip.service}`,
+    ...(slip.invoice?.lines || []).map((line) => `${line.name} × ${line.qty}: ${kesAlways(line.qty * line.cents)}`),
+    `Date: ${slipDate(slip.date)}`, slip.invoice?.due && `Due: ${slipDate(slip.invoice.due)}`, ...rows.map(([label, cents]) => `${label}: ${kesAlways(cents)}`),
     balance ? `Balance due: ${kesAlways(balance)}` : 'Fully paid', balance && shop.pay_to && `How to pay: ${shop.pay_to}`, shop.terms, 'Thank you for your business.'].filter(Boolean).join('\n');
 }
 
@@ -1544,7 +1550,9 @@ function drawSlip(canvas) {
   const family = '"DM Sans", system-ui, sans-serif';
   const ink = '#111a33';
   const muted = '#606068';
-  const facts = [['Receipt no.', receiptNumber()], ['Customer', slip.customer], ['Date', slipDate(slip.date)], ['Paid by', slip.method]].filter(([, value]) => value);
+  const facts = (slip.invoice
+    ? [['Invoice no.', receiptNumber()], ['Bill to', slip.customer], ['Date', slipDate(slip.date)], ['Pay by', slip.invoice.due && slipDate(slip.invoice.due)]]
+    : [['Receipt no.', receiptNumber()], ['Customer', slip.customer], ['Date', slipDate(slip.date)], ['Paid by', slip.method]]).filter(([, value]) => value);
   const contacts = [shop.phone, shop.email].filter(Boolean).join('  ·  ');
   const initials = (businessName || 'K').trim().split(/\s+/).slice(0, 2).map((word) => [...word][0]).join('').toUpperCase();
   let context = canvas.getContext('2d');
@@ -1606,7 +1614,7 @@ function drawSlip(canvas) {
     const line = (label, value, strong = false, color = ink) => {
       const size = strong ? 34 : 27;
       font(size, strong ? 700 : 600);
-      const amountLed = value.startsWith('KES ') && label.length > 16;
+      const amountLed = value.startsWith('KES ') && label.length > 14;
       const labels = amountLed ? (font(26, 600), wrap(label, width - pad * 2 - 230)) : [label];
       font(size, strong ? 700 : 600);
       const lines = wrap(value, width - pad * 2 - 230);
@@ -1653,11 +1661,10 @@ function drawSlip(canvas) {
     if (contacts) centred(contacts, 23, 500, '#c5cce2');
     y = band + 30;
     if (shop.kra_pin) centred(`KRA PIN ${shop.kra_pin}`, 21, 500, muted);
-    centred('RECEIPT', 25, 700, '#0f7a52');
+    centred(slip.invoice ? 'INVOICE' : 'RECEIPT', 25, 700, slip.invoice ? '#2455c3' : '#0f7a52');
     y += 6;
-    const received = slip.now > 0 || balance === 0;
-    centred(slip.now > 0 ? 'Payment received' : balance ? 'Amount due' : 'Paid in full', 28, 600, muted);
-    const headline = kesAlways(slip.now || balance || slip.paid);
+    centred(slip.invoice ? (balance ? 'Amount due' : 'Paid in full') : slip.now > 0 ? 'Payment received' : balance ? 'Amount due' : 'Paid in full', 28, 600, muted);
+    const headline = kesAlways(slip.invoice ? balance || slip.total : slip.now || balance || slip.paid);
     let size = 76;
     font(size, 700);
     while (context.measureText(headline).width > width - pad * 2 && size > 34) { size -= 4; font(size, 700); }
@@ -1665,7 +1672,10 @@ function drawSlip(canvas) {
     tear();
     facts.forEach(([label, value]) => line(label, value));
     tear();
-    if (slip.service) { line(slip.service, kesAlways(slip.total)); tear(); }
+    if (slip.invoice) {
+      slip.invoice.lines.forEach((item) => line(item.qty > 1 ? `${item.name} × ${item.qty}` : item.name, kesAlways(item.qty * item.cents)));
+      tear();
+    } else if (slip.service) { line(slip.service, kesAlways(slip.total)); tear(); }
     rows.forEach(([label, cents]) => line(label, kesAlways(cents)));
     y += 8;
     line(balance ? 'Balance due' : 'Balance', balance ? kesAlways(balance) : 'Fully paid', true, balance ? '#8a5a00' : '#0f7a52');
@@ -1756,7 +1766,7 @@ async function refreshSlip() {
 
 async function prepareSlip(print) {
   const mine = slip;
-  if (profileReady && !mine.number) {
+  if (profileReady && !mine.number && !mine.invoice) {
     try {
       const response = await api('/receipts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ record_id: mine.id }) });
       mine.number = (await response.json()).number;
@@ -1786,15 +1796,16 @@ function showSlip(data, goBack, print = false) {
   slipReturn = goBack;
   slip.powered = readSetting('kwanja-receipt-powered') !== 'no';
   const back = '<button class="link" type="button" data-action="slip-back">Back</button>';
+  const balance = slip.balance;
   if (document.documentElement.classList.contains('hide-amounts')) {
-    showDialog('Customer receipt', html`<p class="help">Amounts are hidden. Show them to check the receipt before you share it.</p>
+    showDialog(slip.invoice ? 'Invoice' : 'Customer receipt', html`<p class="help">Amounts are hidden. Show them to check the receipt before you share it.</p>
       <button class="button primary" type="button" data-action="slip-reveal">Show amounts</button>${back}`, null, 'float');
     return;
   }
-  showDialog('Customer receipt', html`<div class="slip-preview">
+  showDialog(slip.invoice ? 'Invoice' : 'Customer receipt', html`<div class="slip-preview">
     <div class="printer-wrap waiting"><div class="printer" aria-hidden="true"><i></i></div><div class="feed"><canvas class="slip-canvas" role="img"></canvas></div></div>
     <p class="help">This is exactly what your customer gets.</p>
-    <label class="field"><span>What it was for</span><input id="slip-service" maxlength="80" value="${escape(slip.service)}"></label>
+    ${slip.invoice ? (balance ? '<button class="button" type="button" data-action="invoice-pay">Record payment</button>' : '') : html`<label class="field"><span>What it was for</span><input id="slip-service" maxlength="80" value="${escape(slip.service)}"></label>`}
     <button class="button" type="button" data-action="slip-business">${shop.saved ? 'Edit business details' : 'Add your business details'}</button>
     <label class="check"><input type="checkbox" id="slip-powered"${slip.powered ? ' checked' : ''}><span>Show “Powered by Kwanja”</span></label>
     <div class="form-foot"><button class="button primary" type="button" data-action="slip-share">${icon('whatsapp')}Share on WhatsApp</button>
@@ -1819,6 +1830,115 @@ function showSaleDone(sale, payments, phone, paid) {
     <button class="button primary" type="button" data-action="sale-receipt">Generate receipt</button>
     <button class="button" type="button" data-action="close">Done</button>
   </div>`, null, 'float');
+}
+
+// ---- Invoices ----
+let invoices = [];
+let invoiceDraftId = '';
+
+const invoiceState = (item) => (item.status === 'draft' ? 'Draft' : item.voided ? 'Cancelled' : !item.outstanding_cents ? 'Paid' : item.paid_cents ? 'Part paid' : 'Unpaid');
+
+async function showInvoices() {
+  showDialog('Invoices', html`<p class="help">Loading…</p>`, null, 'float');
+  try {
+    invoices = await (await api('/invoices')).json();
+  } catch {
+    showDialog('Invoices', html`<p class="help">Could not load your invoices. Check your connection and try again.</p>`, null, 'float');
+    return;
+  }
+  const row = (item) => html`<button class="set-row" type="button" data-action="invoice-open" data-id="${item.id}"><span class="set-copy"><b>${escape(item.contact || 'No name yet')}</b><small>${escape([item.number && `INV-${String(item.number).padStart(5, '0')}`, invoiceState(item)].filter(Boolean).join(' · '))}</small></span><span class="day-money">${money(item.cents)}</span></button>`;
+  showDialog('Invoices', html`<div class="invoice-list">
+    <button class="button primary" type="button" data-action="new-invoice">New invoice</button>
+    ${invoices.length ? html`<div class="set-list">${invoices.map(row).join('')}</div>` : '<p class="help">No invoices yet. Your drafts and invoices will be listed here.</p>'}
+  </div>`, null, 'float');
+}
+
+const invoiceLine = (line = {}) => html`<div class="line">
+  <input name="item" maxlength="80" autocomplete="off" placeholder="Item or service" aria-label="Item" value="${escape(line.name || '')}">
+  <input name="qty" inputmode="numeric" autocomplete="off" aria-label="Quantity" value="${line.qty || 1}">
+  <input name="price" inputmode="decimal" autocomplete="off" placeholder="Price" aria-label="Price of one" value="${line.cents ? line.cents / 100 : ''}">
+</div>`;
+
+function invoiceLines(form) {
+  return [...form.querySelectorAll('.line')].map((row) => {
+    const [name, qty, price] = [...row.querySelectorAll('input')].map((input) => input.value.trim());
+    return { name, qty: Number(qty), cents: typedCents(price), price };
+  }).filter((line) => line.name || line.price);
+}
+
+function showInvoiceForm(item = null) {
+  invoiceDraftId = item?.id || crypto.randomUUID();
+  const lines = item?.lines.length ? item.lines : [{}];
+  const inAWeek = new Date(ledgerDay());
+  inAWeek.setDate(inAWeek.getDate() + 7);
+  showDialog(item ? 'Draft invoice' : 'New invoice', html`<form class="form record" data-form="invoice">
+    ${textInput('contact', 'Customer name', item?.contact || '')}
+    ${textInput('phone', 'Customer phone', item?.phone || '', 'type="tel" maxlength="24"')}
+    <fieldset class="invoice-items"><legend>Items (name, quantity, price of one)</legend><div class="lines">${lines.map(invoiceLine).join('')}</div>
+      <button class="link" type="button" data-action="invoice-line">+ Add another item</button></fieldset>
+    ${field('Kind of work', html`<select name="category">${saleCategories.flat().map((name) => `<option${name === item?.category ? ' selected' : ''}>${escape(name)}</option>`).join('')}</select>`)}
+    ${textInput('due', 'Pay by', item?.due || localDate(inAWeek), 'type="date"')}
+    <p class="invoice-total"><span>Total</span><strong>${money(item?.cents || 0)}</strong></p>
+    <p class="help">Creating it adds this amount to what the customer owes. A draft records nothing.</p>
+    <p class="form-error" role="alert" hidden></p>
+    <div class="form-foot"><button class="button primary" type="submit">Create invoice</button><button class="button" type="button" data-action="invoice-draft">Save draft</button>
+      ${item ? html`<button class="link" type="button" data-action="invoice-discard" data-id="${item.id}">Delete draft</button>` : ''}</div>
+  </form>`, null, 'float');
+}
+
+async function saveInvoice(form, create) {
+  const values = Object.fromEntries(new FormData(form));
+  const lines = invoiceLines(form);
+  const fail = (message) => { showError(form, message); form.querySelector('.form-error').hidden = false; };
+  if (!lines.length || lines.some((line) => !line.name || !line.cents || !Number.isInteger(line.qty) || line.qty < 1)) return fail('Each item needs a name, a quantity and a price.');
+  if (create && !values.contact.trim()) return fail('Add the customer’s name.');
+  if (create && values.due && values.due < localDate()) return fail('The due date has passed. Choose today or later.');
+  form.querySelector('.form-error').hidden = true;
+  const saved = await submitToApi(form, '/invoices', {
+    id: invoiceDraftId, contact: values.contact.trim(), phone: values.phone.trim() || null, category: values.category,
+    due: values.due || null, lines: lines.map(({ name, qty, cents }) => ({ name, qty, cents })),
+  }, false);
+  const problem = () => { form.querySelector('.form-error').hidden = false; };
+  if (!saved) return problem();
+  delete form.dataset.dirty;
+  if (!create) {
+    await showInvoices();
+    return notify('Draft saved.');
+  }
+  const issued = await submitToApi(form, `/invoices/${invoiceDraftId}/issue`, {}, false);
+  if (!issued) return problem();
+  try { saveLedger(await (await api('/entries')).json(), 'Invoice created.'); } catch { /* The invoice is saved; balances refresh on reload. */ }
+  showInvoice(issued, true);
+}
+
+async function submitInvoice(form) {
+  await saveInvoice(form, true);
+}
+
+function showInvoice(item, print = false) {
+  showSlip({
+    id: item.sale_id, customer: item.contact, phone: item.phone, service: '', method: '', date: item.date,
+    total: item.cents, now: 0, paid: item.paid_cents, balance: item.outstanding_cents, isLatest: true,
+    invoice: { number: item.number, due: item.due, lines: item.lines, entry_id: item.entry_id },
+  }, showInvoices, print);
+}
+
+function openInvoice(id) {
+  const item = invoices.find((row) => row.id === id);
+  if (!item) return;
+  if (item.status === 'draft') showInvoiceForm(item);
+  else if (item.voided) notify('This invoice was cancelled.');
+  else showInvoice(item);
+}
+
+async function discardInvoice(id) {
+  try {
+    await api(`/invoices/${id}/discard`, { method: 'POST' });
+    await showInvoices();
+    notify('Draft deleted.');
+  } catch {
+    notify('Could not delete the draft. Try again.');
+  }
 }
 
 // ---- What the receipts say about the business ----
@@ -2343,6 +2463,13 @@ const clickActions = {
   'slip-business': () => { const [data, goBack] = [slip, slipReturn]; showBusiness(() => showSlip(data, goBack)); },
   'logo-remove': () => { const form = dialogContent.querySelector('[data-form="profile"]'); form.dataset.logo = ''; form.dataset.dirty = 'true'; paintLogo(form); },
   'sale-receipt': () => showSlip(lastSale, () => dialog.close(), true),
+  invoices: showInvoices,
+  'new-invoice': () => showInvoiceForm(),
+  'invoice-open': (button) => openInvoice(button.dataset.id),
+  'invoice-line': (button) => { const list = button.closest('form').querySelector('.lines'); if (list.children.length < 20) { list.insertAdjacentHTML('beforeend', invoiceLine()); list.lastElementChild.querySelector('input').focus(); } },
+  'invoice-draft': (button) => saveInvoice(button.closest('form'), false),
+  'invoice-discard': (button) => discardInvoice(button.dataset.id),
+  'invoice-pay': () => { activeEntry = entries.find((entry) => entry.id === slip.invoice.entry_id); if (activeEntry) showPayment(); },
   'slip-reveal': () => { togglePrivacy(); showSlip(slip, slipReturn); },
   'slip-share': shareSlip,
   'slip-download': () => {
@@ -2440,7 +2567,7 @@ const clickActions = {
 };
 const submitActions = {
   new: submitNew, payment: submitPayment, sms: submitSms, reminder: submitReminder,
-  'follow-up': submitFollowUp, sale: submitSale, profile: submitProfile, expense: submitExpense, 'money-sms': submitMoneySms, transfer: submitTransfer, txn: submitTxn, 'import-preview': previewImport, 'import-save': saveImport, export: exportLedger,
+  'follow-up': submitFollowUp, sale: submitSale, invoice: submitInvoice, profile: submitProfile, expense: submitExpense, 'money-sms': submitMoneySms, transfer: submitTransfer, txn: submitTxn, 'import-preview': previewImport, 'import-save': saveImport, export: exportLedger,
 };
 
 let installPrompt;
@@ -2699,6 +2826,7 @@ async function bootApi() {
     financeReady = config.finance === true;
     emailReady = config.email === true;
     profileReady = config.profile === true;
+    invoicesReady = config.invoices === true;
     if (config.auth === 'demo') {
       authMode = 'demo';
       if (isWorkspaceRoute()) return finishDemo();
@@ -3086,6 +3214,11 @@ document.addEventListener('click', (event) => {
   if (button) clickActions[button.dataset.action](button);
 });
 
+dialog.addEventListener('input', (event) => {
+  const form = event.target.closest('form[data-form="invoice"]');
+  if (form) form.querySelector('.invoice-total strong').textContent = money(invoiceLines(form).reduce((sum, line) => sum + (line.cents || 0) * (Number.isInteger(line.qty) ? line.qty : 0), 0));
+});
+
 dialog.addEventListener('change', async (event) => {
   if (event.target.id !== 'shop-logo' || !event.target.files[0]) return;
   const form = event.target.closest('form');
@@ -3112,17 +3245,22 @@ dialog.addEventListener('submit', (event) => {
   submitActions[form.dataset.form](form, Object.fromEntries(new FormData(form)));
 });
 
+// Leaving a half-filled card asks first. Choosing what to export or which file to read loses nothing.
+function markDirty(form) {
+  if (dialog.classList.contains('float') && form?.dataset.form && !['export', 'import-preview'].includes(form.dataset.form)) form.dataset.dirty = 'true';
+}
+
 dialog.addEventListener('input', (event) => {
   if (event.target.id === 'slip-service') { slip.service = event.target.value.trim(); refreshSlip(); }
   if (event.target.id === 'slip-powered') { slip.powered = event.target.checked; keepSetting('kwanja-receipt-powered', slip.powered ? 'yes' : 'no'); refreshSlip(); }
-  if (dialog.classList.contains('float') && event.target.form) event.target.form.dataset.dirty = 'true';
+  markDirty(event.target.form);
   const form = event.target.closest('form[data-form="sale"]');
   if (form) updateSaleSums(form);
 });
 
 dialog.addEventListener('change', (event) => {
   const recordForm = event.target.closest('form.record');
-  if (dialog.classList.contains('float') && event.target.form) event.target.form.dataset.dirty = 'true';
+  markDirty(event.target.form);
   if (recordForm) syncRecordForm(recordForm);
   if (event.target.closest('.choice')) { const note = event.target.form.querySelector('.form-error'); if (note) note.hidden = true; }
   const direction = event.target;
