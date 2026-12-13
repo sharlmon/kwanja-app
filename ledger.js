@@ -392,28 +392,28 @@ const dayLists = {
 
 function paintDay(totals) {
   const split = (by) => Object.entries(methodNames).filter(([key]) => key !== 'unknown' || by[key]).map(([key, name]) => `<span>${name} <b class="day-money">${formatAmount(by[key])}</b></span>`).join('');
-  const tile = (tone, label, cents, attributes) => html`<${attributes.startsWith('href') ? 'a' : 'button type="button"'} class="day-tile ${tone}" ${attributes}><span>${label}</span><strong class="day-money">${money(cents)}</strong></${attributes.startsWith('href') ? 'a' : 'button'}>`;
   const extras = [['Refunded', totals.refunded_cents], ['Owner took', totals.withdrawn_cents], ['New balances owed', totals.new_credit_cents], ['Old debts collected', totals.recovered_cents]].filter(([, cents]) => cents);
-  const recent = groupRows(dayItems.filter((item) => !item.correction && !item.reversed)).slice(0, 4);
+  const recent = groupRows(dayItems.filter((item) => !item.correction && !item.reversed)).slice(0, 3);
   const closeOn = periodRange()[1];
   const closeText = closeOn === localDate() ? 'Review today’s cash and sales.' : closeOn === daysFromToday(-1) ? 'Review yesterday’s cash and sales.' : `Review cash and sales for ${displayDate(closeOn)}.`;
+  const part = (list, label, cents) => `<button type="button" data-action="day-list" data-list="${list}"><span>${label}</span><strong class="day-money">${money(cents)}</strong></button>`;
+  const side = (direction, iconName, label, cents) => `<a href="#ledger/${direction}" class="${direction}"><span>${icon(iconName)}${label}</span><strong class="day-money">${money(cents)}</strong></a>`;
   byId('day-figures').innerHTML = html`
-    <button type="button" class="day-hero" data-action="day-list" data-list="received">
-      <span>Money received</span><strong class="day-money">${money(totals.received_cents)}</strong>
-      <span class="day-split">${split(totals.received_by)}</span>
-    </button>
-    <div class="day-tiles">
-      ${tile('sales', 'Sales', totals.sales_cents, 'data-action="day-list" data-list="sales"')}
-      ${tile('spent', 'Spent', totals.spent_cents, 'data-action="day-list" data-list="spent"')}
-      ${tile('owed', 'Owed to you', totals.receivable_cents, 'href="#ledger/receivable"')}
-      ${tile('owing', 'You owe', totals.payable_cents, 'href="#ledger/payable"')}
+    <div class="day-hero">
+      <button type="button" class="hero-main" data-action="day-list" data-list="received">
+        <span>Money received</span><strong class="day-money">${money(totals.received_cents)}</strong>
+        <span class="day-split">${split(totals.received_by)}</span>
+      </button>
+      <div class="hero-pair">${part('sales', 'Sales', totals.sales_cents)}${part('spent', 'Spent', totals.spent_cents)}</div>
     </div>
-    <div class="day-net"><span><strong>Net cash flow</strong><small>After money paid out</small></span><b class="day-money">${signedMoney(totals.net_cents)}</b></div>
-    <details class="net-help"><summary>What is this?</summary><p>Money that came in, less money that went out. It is not profit: stock you still have and money owed to you are not in it.</p></details>
-    ${extras.length ? `<dl class="day-extras">${extras.map(([label, cents]) => `<div><dt>${label}</dt><dd class="day-money">${money(cents)}</dd></div>`).join('')}</dl>` : ''}
-    <section class="end-day">${icon('calendar')}<span><strong>End of day</strong><small>${closeText}</small></span><a class="button" href="#closing" data-action="close-day" data-day="${closeOn}">Close day</a></section>
-    <div class="section-head"><h2>Transactions</h2><a class="more" href="#history" data-action="see-all">See all</a></div>
-    <div class="money-list">${recent.map(moneyRow).join('') || empty('No money recorded in this period.')}</div>`;
+    <div class="day-net"><span>Net cash flow <button type="button" class="info" data-action="net-info" aria-expanded="false" aria-controls="net-about" aria-label="What is net cash flow?"><i aria-hidden="true">i</i></button></span><b class="day-money">${signedMoney(totals.net_cents)}</b></div>
+    <div id="net-about" hidden><p>Money that came in, less money that went out. It is not profit: stock you still have and money owed to you are not in it.</p>
+      ${extras.length ? `<dl class="day-extras">${extras.map(([label, cents]) => `<div><dt>${label}</dt><dd class="day-money">${money(cents)}</dd></div>`).join('')}</dl>` : ''}</div>
+    <div class="section-head"><h2>Outstanding balances</h2><a class="more" href="#ledger/receivable">See all</a></div>
+    <div class="owed-pair">${side('receivable', 'in', 'Owed to you', totals.receivable_cents)}${side('payable', 'out', 'You owe', totals.payable_cents)}</div>
+    <div class="section-head"><h2>Recent activity</h2><a class="more" href="#history" data-action="see-all">See all</a></div>
+    <div class="money-list">${recent.map(moneyRow).join('') || empty('No money recorded in this period.')}</div>
+    <section class="end-day">${icon('calendar')}<span><strong>End of day</strong><small>${closeText}</small></span><a class="more" href="#closing" data-action="close-day" data-day="${closeOn}">Close day →</a></section>`;
 }
 
 async function renderDay() {
@@ -421,7 +421,6 @@ async function renderDay() {
   const request = ++dayRequest;
   byId('day-title').textContent = { today: 'Today', yesterday: 'Yesterday', week: 'This week', month: 'This month', dates: 'Chosen dates' }[dayPeriod];
   byId('day-date').textContent = start === end ? displayDate(start) : `${displayDate(start)} – ${displayDate(end)}`;
-  byId('day').querySelectorAll('.day-periods button').forEach((button) => button.setAttribute('aria-pressed', String((button.dataset.period || 'dates') === dayPeriod)));
   const error = byId('day-error');
   try {
     const query = `?start=${start}&end=${end}`;
@@ -442,6 +441,11 @@ function showDayList(name) {
   const [title, keep] = dayLists[name];
   const rows = groupRows(dayItems.filter((item) => !item.correction && !item.reversed && keep(item)));
   showDialog(t(title), `<div class="money-list">${rows.map(moneyRow).join('') || empty('Nothing recorded in this period.')}</div>`, null, 'float');
+}
+
+function showDayPeriods() {
+  const option = (period, label) => `<button type="button" data-action="day-period" data-period="${period}"${period === dayPeriod ? ' aria-current="true"' : ''}>${label}</button>`;
+  showDialog(t('Show'), `<div class="period-list">${option('today', 'Today')}${option('yesterday', 'Yesterday')}${option('week', 'This week')}${option('month', 'This month')}<button type="button" data-action="day-dates"${dayPeriod === 'dates' ? ' aria-current="true"' : ''}>Custom dates</button></div>`, '[aria-current]');
 }
 
 function showDayDates() {
@@ -2618,7 +2622,13 @@ const clickActions = {
     }
   },
   'shop-menu': showShopMenu,
-  'day-period': (button) => { dayPeriod = button.dataset.period; renderDay(); },
+  'day-period': (button) => { dayPeriod = button.dataset.period; dialog.close(); renderDay(); },
+  'day-periods': () => showDayPeriods(),
+  'net-info': (button) => {
+    const about = byId('net-about');
+    about.hidden = !about.hidden;
+    button.setAttribute('aria-expanded', String(!about.hidden));
+  },
   'day-dates': () => showDayDates(),
   'day-list': (button) => showDayList(button.dataset.list),
   new: (button) => {

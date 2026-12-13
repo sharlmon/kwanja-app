@@ -28,11 +28,11 @@
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <link rel="stylesheet" href="ledger.5748c00114baa49c.css">
+  <link rel="stylesheet" href="ledger.d88c5fdea8092bb2.css">
   <link rel="stylesheet" href="public.dbf14f83d6a2a6ce.css">
   <script src="boot.7fed5a5233e1ca08.js"></script>
   <script src="config.e29e0d7d06cd27e2.js"></script>
-  <script src="ledger.c9aac552907329a1.js" defer></script>
+  <script src="ledger.be5f1710a03c6b53.js" defer></script>
 </head>
 <body class="is-welcome">
   <div class="splash" role="status"><img src="logo/kwanja-mark.svg" alt="" width="56" height="56"><span class="spinner" aria-hidden="true"></span><span class="sr-only">Loading Kwanja</span></div>
@@ -86,16 +86,9 @@
         <p class="sr-only" id="page-context"></p>
         <section id="day" aria-labelledby="day-title" hidden>
           <div class="day-top">
-            <h2 id="day-title">Today</h2>
+            <h2><button type="button" class="period-button" data-action="day-periods" aria-haspopup="dialog"><span id="day-title">Today</span><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></button></h2>
             <span id="day-date"></span>
             <button class="privacy" type="button" data-action="privacy" aria-pressed="false" aria-label="Hide amounts"><svg class="icon" aria-hidden="true"><use href="#i-eye"/></svg></button>
-          </div>
-          <div class="day-periods" role="group" aria-label="Period">
-            <button type="button" data-action="day-period" data-period="today">Today</button>
-            <button type="button" data-action="day-period" data-period="yesterday">Yesterday</button>
-            <button type="button" data-action="day-period" data-period="week">Week</button>
-            <button type="button" data-action="day-period" data-period="month">Month</button>
-            <button type="button" data-action="day-dates" aria-label="Choose dates" title="Choose dates"><svg class="icon" aria-hidden="true"><use href="#i-calendar"/></svg></button>
           </div>
           <p id="day-error" class="connection-status" role="status" hidden></p>
           <div id="day-figures" aria-live="polite"></div>

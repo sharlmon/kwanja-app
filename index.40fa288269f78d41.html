@@ -1,0 +1,483 @@
+<!doctype html>
+<html lang="en-KE">
+<head>
+  <meta charset="utf-8">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; form-action 'self'; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; img-src 'self' data: https://img.clerk.com; script-src 'self' https://star-vervet-8101.clerk.accounts.dev https://clerk.kwanja.co.ke https://challenges.cloudflare.com https://*.protect.clerk.com; connect-src 'self' https://kwanja-api.asudi.tech https://star-vervet-8101.clerk.accounts.dev https://clerk.kwanja.co.ke https://*.protect.clerk.com:* https://clerk-telemetry.com https://*.clerk-telemetry.com; frame-src 'self' https://challenges.cloudflare.com https://*.protect.clerk.com">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#ffffff">
+  <title>Kwanja: Repair Balance &amp; Debt Tracker for Nairobi Shops</title>
+  <meta name="description" content="Track repair deposits, devices sold on credit and supplier bills in shillings. Remind customers by WhatsApp or phone. Built for Nairobi tech and repair shops.">
+  <link rel="canonical" href="https://kwanja.co.ke/">
+  <meta name="robots" content="index, follow, max-image-preview:large">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Kwanja">
+  <meta property="og:locale" content="en_KE">
+  <meta property="og:url" content="https://kwanja.co.ke/">
+  <meta property="og:title" content="Kwanja: Repair Balance &amp; Debt Tracker for Nairobi Shops">
+  <meta property="og:description" content="Track repair deposits, devices sold on credit and supplier bills in shillings. Remind customers by WhatsApp or phone. Built for Nairobi tech and repair shops.">
+  <meta property="og:image" content="https://kwanja.co.ke/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Kwanja: know who owes you and get paid faster">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://kwanja.co.ke/#org","name":"Kwanja","url":"https://kwanja.co.ke/","logo":"https://kwanja.co.ke/icon-512.png","areaServed":{"@type":"City","name":"Nairobi"}},{"@type":"WebSite","@id":"https://kwanja.co.ke/#site","url":"https://kwanja.co.ke/","name":"Kwanja","inLanguage":"en-KE","publisher":{"@id":"https://kwanja.co.ke/#org"}},{"@type":"SoftwareApplication","name":"Kwanja","url":"https://kwanja.co.ke/","applicationCategory":"BusinessApplication","operatingSystem":"Web browser","description":"Track repair deposits, devices sold on credit and supplier bills in shillings. Remind customers by WhatsApp or phone. Built for Nairobi tech and repair shops.","publisher":{"@id":"https://kwanja.co.ke/#org"},"audience":{"@type":"BusinessAudience","audienceType":"Phone and computer repair shops, device retailers and parts sellers"},"featureList":["Repair balances and deposits","Device sales on credit","Supplier bills","WhatsApp and phone reminders","M-Pesa confirmation SMS reading","CSV import and export"]},{"@type":"FAQPage","@id":"https://kwanja.co.ke/#questions","mainEntity":[{"@type":"Question","name":"What is Kwanja?","acceptedAnswer":{"@type":"Answer","text":"Kwanja is a debt and repair-balance ledger for tech and repair shops in Nairobi. It records what customers owe you and what you owe suppliers, in Kenyan shillings."}},{"@type":"Question","name":"Do I need to connect my M-Pesa account?","acceptedAnswer":{"@type":"Answer","text":"No. Enter the amount yourself or paste a supported M-Pesa confirmation SMS. You review the amount and transaction reference before saving."}},{"@type":"Question","name":"Does Kwanja collect or hold money?","acceptedAnswer":{"@type":"Answer","text":"No. Customers pay you directly, just as they do today. Kwanja keeps a record of those payments."}},{"@type":"Question","name":"Can a customer pay in instalments?","acceptedAnswer":{"@type":"Answer","text":"Yes. Record each payment against the same sale. You can see the payment history and the amount still due."}},{"@type":"Question","name":"Are WhatsApp reminders automatic?","acceptedAnswer":{"@type":"Answer","text":"No. Choose Remind on a customer’s balance to open a draft in WhatsApp. You can edit the message and decide when to send it."}},{"@type":"Question","name":"How do I record a supplier bill?","acceptedAnswer":{"@type":"Answer","text":"Choose Add debt, then You owe. Enter the supplier’s name and the amount. Record payments as you make them."}},{"@type":"Question","name":"Can I use Kwanja on my phone?","acceptedAnswer":{"@type":"Answer","text":"Yes. Open Kwanja in your phone’s browser. You can also add it to your home screen for quick access."}},{"@type":"Question","name":"Can I bring in or download my records?","acceptedAnswer":{"@type":"Answer","text":"Yes. In the ledger, choose Import CSV to preview spreadsheet rows before adding them. Choose Export CSV to download the full ledger or just the records you’ve filtered."}}]}]}</script>
+  <link rel="icon" href="logo/kwanja-mark.svg" type="image/svg+xml">
+  <link rel="preload" href="fonts/dm-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <link rel="stylesheet" href="ledger.d88c5fdea8092bb2.css">
+  <link rel="stylesheet" href="public.dbf14f83d6a2a6ce.css">
+  <script src="boot.7fed5a5233e1ca08.js"></script>
+  <script src="config.e29e0d7d06cd27e2.js"></script>
+  <script src="ledger.be5f1710a03c6b53.js" defer></script>
+</head>
+<body class="is-welcome">
+  <div class="splash" role="status"><img src="logo/kwanja-mark.svg" alt="" width="56" height="56"><span class="spinner" aria-hidden="true"></span><span class="sr-only">Loading Kwanja</span></div>
+  <svg xmlns="http://www.w3.org/2000/svg" class="icon-library" aria-hidden="true">
+    <!-- Interface icons: Lucide, ISC licence (lucide.dev). -->
+    <symbol id="i-files" viewBox="0 0 24 24"><path d="M14 2H5v20h14V7zM14 2v5h5M8 12h8M8 16h8M12 12v7"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+    <symbol id="i-ledger" viewBox="0 0 24 24"><path d="M13 16H8"/><path d="M14 8H8"/><path d="M16 12H8"/><path d="M4 3a1 1 0 0 1 1-1 1.3 1.3 0 0 1 .7.2l.933.6a1.3 1.3 0 0 0 1.4 0l.934-.6a1.3 1.3 0 0 1 1.4 0l.933.6a1.3 1.3 0 0 0 1.4 0l.933-.6a1.3 1.3 0 0 1 1.4 0l.934.6a1.3 1.3 0 0 0 1.4 0l.933-.6A1.3 1.3 0 0 1 19 2a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1 1.3 1.3 0 0 1-.7-.2l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.934.6a1.3 1.3 0 0 1-1.4 0l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-1.4 0l-.934-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-.7.2 1 1 0 0 1-1-1z"/></symbol>
+    <symbol id="i-people" viewBox="0 0 24 24"><path d="M18 21a8 8 0 0 0-16 0"/><circle cx="10" cy="8" r="5"/><path d="M22 20c0-3.37-2-6.5-4-8a5 5 0 0 0-.45-8.3"/></symbol>
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="M12 5v14"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+    <symbol id="i-in" viewBox="0 0 24 24"><path d="M17 7 7 17"/><path d="M17 17H7V7"/></symbol>
+    <symbol id="i-out" viewBox="0 0 24 24"><path d="M7 7h10v10"/><path d="M7 17 17 7"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol><symbol id="i-signout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></symbol><symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></symbol><symbol id="i-play" viewBox="0 0 24 24"><path d="m7 4 13 8-13 8z"/></symbol><symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-eyeoff" viewBox="0 0 24 24"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="M10 5a2 2 0 0 0-1.344.519l-6.328 5.74a1 1 0 0 0 0 1.481l6.328 5.741A2 2 0 0 0 10 19h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2z"/><path d="m12 9 6 6"/><path d="m18 9-6 6"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"/><path d="m21.854 2.147-10.94 10.939"/></symbol>
+    <symbol id="i-wallet" viewBox="0 0 24 24"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V11"/><path d="M10 20V5"/><path d="M16 20v-7"/><path d="M22 20H2"/></symbol>
+    <symbol id="i-repeat" viewBox="0 0 24 24"><path d="m2 9 3-3 3 3"/><path d="M13 18H7a2 2 0 0 1-2-2V6"/><path d="m22 15-3 3-3-3"/><path d="M11 6h6a2 2 0 0 1 2 2v10"/></symbol>
+    <symbol id="i-edit" viewBox="0 0 24 24"><path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.375 2.625a1 1 0 0 1 3 3l-9.013 9.014a2 2 0 0 1-.853.505l-2.873.84a.5.5 0 0 1-.62-.62l.84-2.873a2 2 0 0 1 .506-.852z"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><path d="M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 5v14"/><path d="m19 12-7 7-7-7"/></symbol>
+    <symbol id="i-more" viewBox="0 0 24 24"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></symbol>
+    <symbol id="i-whatsapp" viewBox="0 0 24 24"><circle cx="12" cy="12" r="12" fill="#25d366" stroke="none"/><path fill="#fff" stroke="none" transform="translate(4.4 4.4) scale(.633)" d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z"/></symbol>
+    <symbol id="i-apple" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></symbol>
+    <symbol id="i-google" viewBox="0 0 48 48"><path stroke="none" fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path stroke="none" fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path stroke="none" fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path stroke="none" fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></symbol>
+  </svg>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div class="shell">
+    <main id="main" class="main" tabindex="-1">
+      <header class="topbar">
+        <a class="brand brand-shop" href="#overview" aria-label="Kwanja overview"><img src="logo/kwanja-mark.svg" alt=""><span id="shop-name">Kwanja</span></a>
+        <span class="spacer"></span>
+        <button class="shop-trigger" type="button" data-action="shop-menu" aria-haspopup="dialog" aria-controls="dialog">
+          <svg class="icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5h18M3 12h18M3 19h18"/></svg>Menu
+        </button>
+      </header>
+
+      <p id="workspace-offline" class="connection-status offline-status" role="status" hidden>You’re offline. You can view and export current results from the ledger already loaded. Reconnect to save changes, import files, or export the full ledger.</p>
+      <div id="connection-status" class="connection-status" role="status" hidden></div>
+
+      <div id="overview-view">
+        <h1 class="sr-only" id="page-title">Overview</h1>
+        <p class="sr-only" id="page-context"></p>
+        <section id="day" aria-labelledby="day-title" hidden>
+          <div class="day-top">
+            <h2><button type="button" class="period-button" data-action="day-periods" aria-haspopup="dialog"><span id="day-title">Today</span><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></button></h2>
+            <span id="day-date"></span>
+            <button class="privacy" type="button" data-action="privacy" aria-pressed="false" aria-label="Hide amounts"><svg class="icon" aria-hidden="true"><use href="#i-eye"/></svg></button>
+          </div>
+          <p id="day-error" class="connection-status" role="status" hidden></p>
+          <div id="day-figures" aria-live="polite"></div>
+        </section>
+        <section class="wallets" aria-label="Ledger balances">
+          <div class="balance-card balance-top">
+            <a class="hero-balance" href="#ledger/receivable">
+              <span class="hero-label">Owed to you</span>
+              <strong class="wallet-value"><small>KES</small><span id="receivable-total"></span></strong>
+            </a>
+            <button class="privacy balance-eye" id="overview-privacy" type="button" data-action="privacy" aria-pressed="false" aria-label="Hide amounts" hidden><svg class="icon" aria-hidden="true"><use href="#i-eye"/></svg></button>
+            <div class="balance-progress" id="balance-progress" hidden><span class="balance-bar" aria-hidden="true"><i id="balance-fill"></i></span><p class="balance-collected" id="balance-collected"></p></div>
+            <p class="hero-chips"><span class="hero-chip" id="receivable-count"></span><span class="wallet-overdue hero-chip" id="overdue-chip" hidden></span></p>
+          </div>
+          <div class="quick">
+            <button type="button" data-action="new"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg><span>Add debt</span></button>
+            <button type="button" data-action="pick-payment"><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg><span>Payment</span></button>
+            <a id="quick-remind" href="#ledger/followup"><svg class="icon" aria-hidden="true"><use href="#i-send"/></svg><span>Remind</span></a>
+          </div>
+          <a class="owe-line" href="#ledger/payable">
+            <span class="owe-icon"><svg class="icon" aria-hidden="true"><use href="#i-out"/></svg></span>
+            <span class="owe-copy"><span>You owe</span><small id="payable-count"></small></span>
+            <strong class="wallet-value"><small>KES</small><span id="payable-total"></span></strong>
+          </a>
+          <p class="wallet-net"><span>Net outstanding</span><strong id="net-amount"></strong></p>
+        </section>
+
+        <section class="banner" id="banner" aria-live="polite"></section>
+
+        <section class="section" id="follow-section" aria-labelledby="chase-title">
+          <div class="section-head"><h2 id="chase-title">Follow up</h2><a class="more" id="follow-all" href="#ledger/followup" hidden>View queue</a><button class="mini" id="legacy-follow-add" type="button" data-action="new"><svg class="icon"><use href="#i-plus"/></svg>Add</button></div>
+          <div id="follow-list" class="chase-row"></div>
+        </section>
+
+        <section class="section" id="recent-section" aria-labelledby="recent-title">
+          <div class="section-head"><h2 id="recent-title">Recent entries</h2><a class="more" href="#ledger">See all<svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></a></div>
+          <div id="recent-list" class="list"></div>
+        </section>
+      </div>
+
+      <section id="history-view" aria-label="Transaction history" hidden>
+        <div class="records-title">
+          <h1 class="view-title">Activity</h1>
+          <button class="file-action" type="button" data-action="history-export">
+            <svg class="icon" aria-hidden="true"><use href="#i-files"/></svg>Export CSV
+          </button>
+        </div>
+        <label class="search"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><input id="history-query" type="search" placeholder="Name, amount or M-Pesa code" aria-label="Search by description, customer, amount or M-Pesa code" autocomplete="off"></label>
+        <div class="history-filters">
+          <label><span>From</span><input id="history-start" type="date"></label>
+          <label><span>To</span><input id="history-end" type="date"></label>
+          <label><span>Type</span><select id="history-kind"><option value="all">All</option><option value="sales">Sales</option><option value="expenses">Expenses</option><option value="deposits">Deposits</option><option value="repayments">Debt payments</option><option value="refunds">Refunds</option><option value="transfers">Transfers</option></select></label>
+          <label><span>Method</span><select id="history-method"><option value="all">All</option><option value="mpesa">M-Pesa</option><option value="cash">Cash</option><option value="bank">Bank</option></select></label>
+        </div>
+        <p id="history-count" role="status"></p>
+        <div id="history-list"></div>
+      </section>
+
+      <section id="closing-view" aria-label="Close the day" hidden>
+        <div class="records-title">
+          <h1 class="view-title">Close the day</h1>
+          <label class="close-date"><span class="sr-only">Day</span><input id="closing-date" type="date"></label>
+        </div>
+        <div id="closing-body"></div>
+      </section>
+
+      <section id="notifications-view" aria-label="Email reports" hidden>
+        <div class="records-title"><h1 class="view-title">Email reports</h1></div>
+        <div id="notifications-body" aria-live="polite"></div>
+      </section>
+
+      <section id="ledger-view" aria-label="Ledger entries" hidden>
+        <div class="records-title">
+          <h1 class="view-title">Debts</h1>
+          <button class="file-action" id="ledger-tools" type="button" data-action="ledger-files" aria-haspopup="dialog">
+            <svg class="icon" aria-hidden="true"><use href="#i-files"/></svg>CSV files
+          </button>
+        </div>
+        <div id="ledger-balances">
+          <a href="#ledger/receivable" data-filter="receivable">
+            <span><svg class="icon" aria-hidden="true"><use href="#i-in"/></svg>Owed to you</span>
+            <strong id="ledger-in"></strong>
+          </a>
+          <a href="#ledger/payable" data-filter="payable">
+            <span><svg class="icon" aria-hidden="true"><use href="#i-out"/></svg>You owe</span>
+            <strong id="ledger-out"></strong>
+          </a>
+          <a href="#contacts" data-tab="contacts">
+            <span><svg class="icon" aria-hidden="true"><use href="#i-people"/></svg>Contacts</span>
+            <strong id="ledger-people"></strong>
+          </a>
+        </div>
+        <form id="ledger-search" role="search">
+          <label class="search"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><input id="search" type="search" placeholder="Name, phone or reference" aria-label="Search ledger by name, phone or reference" autocomplete="off"></label>
+        </form>
+        <nav id="filters" class="record-filters" aria-label="Filter entries">
+          <a href="#ledger" data-filter="all">All entries</a>
+          <a href="#ledger/followup" data-filter="followup" id="follow-filter" hidden>Follow-up<span id="follow-count"></span></a>
+          <a href="#ledger/paid" data-filter="paid">Settled</a>
+        </nav>
+        <div class="results-info" id="ledger-sub" role="status"></div>
+        <div id="ledger-list" class="cards"></div>
+      </section>
+
+      <section id="insights-view" aria-label="Business insights" hidden>
+        <div class="records-title"><h1 class="view-title">Insights</h1></div>
+        <div class="record-filters" id="insight-periods" role="group" aria-label="Period">
+          <button type="button" data-insight="today" aria-pressed="false">Today</button>
+          <button type="button" data-insight="week" aria-pressed="true">This week</button>
+          <button type="button" data-insight="month" aria-pressed="false">This month</button>
+        </div>
+        <div id="insights-body"></div>
+      </section>
+
+      <section id="contacts-view" aria-label="Contacts" hidden>
+        <div class="records-title"><h1 class="view-title">Debts</h1></div>
+        <form id="contact-search" role="search">
+          <label class="search"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><input id="contact-query" type="search" placeholder="Search by name or phone" aria-label="Search contacts by name or phone" autocomplete="off"></label>
+        </form>
+        <div class="record-filters" id="contact-filters" role="group" aria-label="Filter contacts">
+          <button type="button" data-contact-filter="all" aria-pressed="true">All contacts</button>
+          <button type="button" data-contact-filter="open" aria-pressed="false">Open</button>
+          <button type="button" data-contact-filter="paid" aria-pressed="false">Settled</button>
+        </div>
+        <div class="results-info" id="contacts-sub" role="status"></div>
+        <div id="contacts-list"></div>
+      </section>
+      <section id="settings-view" aria-labelledby="settings-title" hidden>
+        <h1 class="view-title" id="settings-title">Settings</h1>
+        <div class="set-shop">
+          <span class="set-initials" id="settings-initials" aria-hidden="true"></span>
+          <span class="set-copy"><b id="settings-shop"></b><small id="account-email"></small></span>
+        </div>
+        <section class="set-group" aria-labelledby="set-display"><h2 id="set-display">Display</h2>
+          <div class="set-list">
+            <button class="set-row" type="button" data-action="privacy" aria-pressed="false"><span class="set-icon"><svg class="icon" aria-hidden="true"><use href="#i-eyeoff"/></svg></span><span class="set-copy"><b>Hide amounts</b><small>Keep balances private at the counter</small></span><span class="set-switch" aria-hidden="true"></span></button>
+          </div>
+        </section>
+        <section class="set-group" aria-labelledby="set-business"><h2 id="set-business">Your business</h2>
+          <div class="set-list">
+            <button class="set-row" type="button" data-action="business"><span class="set-icon"><svg class="icon" aria-hidden="true"><use href="#i-files"/></svg></span><span class="set-copy"><b>Business profile</b><small>What your receipts show about you</small></span><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></button>
+          </div>
+        </section>
+        <section class="set-group" aria-labelledby="set-data"><h2 id="set-data">Your records</h2>
+          <div class="set-list">
+            <button class="set-row" type="button" data-action="import" id="settings-import" hidden><span class="set-icon"><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg></span><span class="set-copy"><b>Import a spreadsheet</b><small>Bring in records from a CSV file</small></span><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></button>
+            <button class="set-row" type="button" data-action="export"><span class="set-icon"><svg class="icon" aria-hidden="true"><use href="#i-send"/></svg></span><span class="set-copy"><b>Export to a spreadsheet</b><small>Save a copy of your ledger as CSV</small></span><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></button>
+          </div>
+        </section>
+        <section class="set-group" aria-labelledby="set-help"><h2 id="set-help">App</h2>
+          <div class="set-list">
+            <button class="set-row" type="button" data-action="install-app" hidden><span class="set-icon"><svg class="icon" aria-hidden="true"><use href="#i-phone"/></svg></span><span class="set-copy"><b>Install Kwanja</b><small>Open it from your home screen</small></span><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></button>
+            <button class="set-row" type="button" data-action="walkthrough"><span class="set-icon"><svg class="icon" aria-hidden="true"><use href="#i-repeat"/></svg></span><span class="set-copy"><b>Replay walkthrough</b><small>A short tour of the ledger</small></span><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></button>
+          </div>
+        </section>
+        <section id="account" class="set-group account" aria-labelledby="set-account" hidden><h2 id="set-account">Account</h2>
+          <div class="set-list">
+            <button class="set-row" type="button" data-action="account-security" hidden><span class="set-icon"><svg class="icon" aria-hidden="true"><use href="#i-lock"/></svg></span><span class="set-copy"><b>Manage password</b></span><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></button>
+            <button class="set-row danger" type="button" data-action="signout"><span class="set-icon"><svg class="icon" aria-hidden="true"><use href="#i-signout"/></svg></span><span class="set-copy"><b>Sign out</b></span></button>
+          </div>
+        </section>
+      </section>
+    </main>
+
+    <nav class="dock" aria-label="Workspace">
+      <a href="#overview" data-nav="overview"><svg class="icon" aria-hidden="true"><use href="#i-home"/></svg><span>Home</span></a>
+      <a href="#history" data-nav="history" hidden><svg class="icon" aria-hidden="true"><use href="#i-repeat"/></svg><span>Activity</span></a>
+      <button class="fab" type="button" data-action="new" aria-label="Add debt"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></button>
+      <a href="#ledger/receivable" data-nav="ledger"><svg class="icon" aria-hidden="true"><use href="#i-wallet"/></svg><span>Debts</span></a>
+      <a href="#insights" data-nav="insights" hidden><svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg><span>Insights</span></a>
+    </nav>
+  </div>
+
+  <section id="welcome" class="welcome" aria-label="Kwanja website">
+    <p id="public-offline" class="public-width connection-status offline-status" role="status" hidden>You’re offline. You can explore Kwanja and try the sample repair. Reconnect to access your shop ledger.</p>
+    <div data-step="intro" class="public-site" id="home">
+      <header class="public-header">
+        <div class="public-bar">
+          <a class="brand" href="#home" aria-label="Kwanja home"><img src="logo/kwanja-lockup.svg" alt="Kwanja"></a>
+          <nav class="public-nav" aria-label="About Kwanja"><a href="#how-it-works">How it works</a><a href="#about">About us</a><a href="#questions">FAQ</a></nav>
+          <div class="public-account"><a class="public-login" href="#login">Log in</a><a class="pill primary" href="#signup">Create account</a></div>
+        </div>
+      </header>
+      <main id="public-main" tabindex="-1">
+        <section class="public-width public-hero" aria-labelledby="public-title">
+          <div class="hero-copy">
+            <h1 id="public-title" tabindex="-1">Know who owes you. <mark>Get paid faster.</mark></h1>
+            <p class="lede">From customer debts to M-Pesa payments, manage every balance in one simple ledger.</p>
+            <div class="hero-actions"><a class="pill primary large" href="#signup">Start your ledger<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a><a class="hero-play" href="#repair-demo"><span aria-hidden="true"><svg class="icon"><use href="#i-play"/></svg></span>Try the demo</a></div>
+            <button class="public-demo link" type="button" data-action="skip" hidden>Explore the demo ledger</button>
+          </div>
+          <div class="stage">
+          <ul class="hero-floats" aria-hidden="true">
+              <li class="float-paid"><img class="mpesa-logo" src="brands/mpesa.svg" alt=""><span><b>KES 2,000</b>received</span></li>
+              <li class="float-remind"><svg class="icon"><use href="#i-whatsapp"/></svg><span><b>Reminder ready</b>for Amina</span></li>
+              <li class="float-owed"><i></i><span><b>KES 6,200</b>outstanding</span></li>
+            </ul>
+            <!-- iPhone frame: the 15 Pro measurements and natural titanium finish from the supplied mockup component -->
+            <div class="iphone">
+              <div class="iphone-screen">
+                <span class="iphone-island" aria-hidden="true"></span>
+                <figure class="phone" aria-label="Example ledger showing customer and supplier balances">
+            <div class="phone-top"><img src="logo/kwanja-mark.svg" alt=""><span>Westlands Device Repair</span><span class="chip">Sample ledger</span></div>
+            <div class="balance-card">
+            <div class="hero-balance">
+              <span class="hero-label">Owed to you</span>
+              <strong class="wallet-value"><small>KES</small><span>31,600</span></strong>
+            </div>
+              <div class="balance-progress"><span class="balance-bar" aria-hidden="true"><i style="width:6%"></i></span><p class="balance-collected"><b>KES 2,000</b> collected of <b>KES 33,600</b></p></div>
+              <p class="hero-chips"><span class="hero-chip">2 open debts</span><span class="hero-chip wallet-overdue">KES 6,200 overdue</span></p>
+            </div>
+            <div class="phone-tiles" aria-hidden="true"><span><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg><span>Add debt</span></span><span><svg class="icon" aria-hidden="true"><use href="#i-down"/></svg><span>Payment</span></span><span><svg class="icon" aria-hidden="true"><use href="#i-send"/></svg><span>Remind</span></span></div>
+            <div class="entry-row" data-direction="receivable"><span class="row-face"><span class="contact-avatar avatar-0" aria-hidden="true">AM</span><span class="row-badge receivable" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="#i-in"/></svg></span></span><span class="row-main"><small>Laptop screen replacement · deposit paid</small><strong>Amina Mwangi</strong></span><span class="row-side"><strong class="row-amount">+KES 6,200</strong><small class="late">Overdue</small></span></div>
+            <div class="entry-row" data-direction="receivable"><span class="row-face"><span class="contact-avatar avatar-3" aria-hidden="true">MI</span><span class="row-badge receivable" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="#i-in"/></svg></span></span><span class="row-main"><small>Refurbished laptop sale on credit</small><strong>Metro IT Services</strong></span><span class="row-side"><strong class="row-amount">+KES 25,400</strong><small class="">Due 20 Dec</small></span></div>
+            <div class="entry-row" data-direction="payable"><span class="row-face"><span class="contact-avatar avatar-1" aria-hidden="true">CP</span><span class="row-badge payable" aria-hidden="true"><svg class="icon" aria-hidden="true"><use href="#i-out"/></svg></span></span><span class="row-main"><small>Replacement screens</small><strong>City Parts Supply</strong></span><span class="row-side"><strong class="row-amount">&minus;KES 18,400</strong><small class="">Due 17 Dec</small></span></div>
+            <div class="banner phone-nudge"><div class="banner-copy"><strong>2 balances to follow up</strong><p>Start with Amina Mwangi.</p></div><span class="coin" aria-hidden="true"><svg class="icon"><use href="#i-whatsapp"/></svg></span></div>
+            <div class="phone-dock" aria-hidden="true"><span><svg class="icon" aria-hidden="true"><use href="#i-home"/></svg></span><span><svg class="icon" aria-hidden="true"><use href="#i-ledger"/></svg></span><span class="phone-fab"><svg class="icon" aria-hidden="true"><use href="#i-plus"/></svg></span><span><svg class="icon" aria-hidden="true"><use href="#i-people"/></svg></span><span><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg></span></div>
+          </figure>
+                <span class="iphone-home" aria-hidden="true"></span>
+              </div>
+            </div>
+          </div>
+          <ul class="hero-facts" aria-label="What Kwanja works with"><li><svg class="icon" aria-hidden="true"><use href="#i-whatsapp"/></svg>WhatsApp reminders</li><li><img class="mpesa-logo" src="brands/mpesa.svg" alt="" width="30" height="16">Reads M-Pesa SMS</li><li><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>CSV export</li></ul>
+        </section>
+        <section class="public-width public-section" id="repair-demo" aria-labelledby="repair-demo-title">
+          <div class="demo-intro">
+            <p class="lower-label">Interactive demo</p>
+            <h2 id="repair-demo-title">Amina just paid. What’s left?</h2>
+            <p>Amina left a deposit for a laptop repair. Now she’s paid another KES 2,000. Record it, then see what her WhatsApp reminder would say.</p>
+            <small>Try it without an account. Nothing gets sent.</small>
+          </div>
+          <div class="repair-demo">
+            <div class="demo-ticket">
+              <div class="demo-contact">
+                <span class="contact-avatar avatar-0" aria-hidden="true">AM</span>
+                <div><strong>Amina Mwangi</strong><small>Laptop screen replacement · WS-014</small></div>
+              </div>
+              <dl>
+                <div><dt>Repair total</dt><dd>KES 8,200</dd></div>
+                <div><dt>Deposit paid</dt><dd>− KES 2,000</dd></div>
+                <div id="demo-payment-row" hidden><dt>Payment received</dt><dd>− KES 2,000</dd></div>
+              </dl>
+              <p class="demo-due" role="status"><span>Balance due</span><strong id="repair-demo-balance">KES 6,200</strong></p>
+            </div>
+            <div class="demo-controls">
+              <button class="pill primary large" type="button" data-action="repair-demo-payment">Record KES 2,000 payment</button>
+              <button class="pill light" type="button" data-action="repair-demo-reminder" aria-controls="repair-demo-reminder" aria-expanded="false"><svg class="icon" aria-hidden="true"><use href="#i-whatsapp"/></svg><span>Preview reminder</span></button>
+              <div id="repair-demo-reminder" hidden><strong>WhatsApp draft</strong><p id="repair-demo-message"></p></div>
+              <button class="link" type="button" data-action="repair-demo-reset" hidden>Reset demo</button>
+            </div>
+          </div>
+        </section>
+        <section class="public-width public-section" id="how-it-works" aria-labelledby="how-heading">
+          <p class="lower-label">How it works</p>
+          <h2 id="how-heading">From first deposit to final payment</h2>
+          <ol class="public-steps">
+            <li>
+              <span><svg class="icon" aria-hidden="true"><use href="#i-ledger"/></svg></span>
+              <h3>Record the sale</h3>
+              <p>Enter the customer’s name, the total and any deposit. Add a pickup date or a due date if you need one.</p>
+            </li>
+            <li>
+              <span><svg class="icon" aria-hidden="true"><use href="#i-whatsapp"/></svg></span>
+              <h3>Follow up on time</h3>
+              <p>See who’s due to pay today. Review a WhatsApp reminder before you send it, or note when they’ve promised to pay.</p>
+            </li>
+            <li>
+              <span><svg class="icon" aria-hidden="true"><use href="#i-wallet"/></svg></span>
+              <h3>Update the balance</h3>
+              <p>Enter a payment or paste an M-Pesa confirmation SMS. Check the details and save. Kwanja works out what’s left.</p>
+            </li>
+          </ol>
+        </section>
+        <section class="public-width" id="about" aria-labelledby="about-heading">
+          <div class="about-panel">
+            <div>
+              <p class="lower-label">About Kwanja</p>
+              <h2 id="about-heading">One ledger for both sides of your shop</h2>
+              <p>We built Kwanja for Nairobi shops that sell on credit, take deposits and buy stock on account. See what customers owe you alongside what you owe suppliers, all in Kenyan shillings.</p>
+            </div>
+            <div class="shop-example" aria-label="Example shop balances">
+              <div><svg class="icon" aria-hidden="true"><use href="#i-in"/></svg><div>Owed to you<strong>KES 25,400</strong><small>Metro IT Services · Laptop sold on credit</small></div></div>
+              <div><svg class="icon" aria-hidden="true"><use href="#i-out"/></svg><div>You owe<strong>KES 18,400</strong><small>City Parts Supply · Replacement screens</small></div></div>
+            </div>
+          </div>
+        </section>
+        <section class="public-width public-section" id="questions" aria-labelledby="faq-heading">
+          <h2 id="faq-heading">Common questions</h2>
+          <div class="public-faq">
+            <details><summary>What is Kwanja?</summary><p>Kwanja is a debt and repair-balance ledger for tech and repair shops in Nairobi. It records what customers owe you and what you owe suppliers, in Kenyan shillings.</p></details>
+            <details><summary>Do I need to connect my M-Pesa account?</summary><p>No. Enter the amount yourself or paste a supported M-Pesa confirmation SMS. You review the amount and transaction reference before saving.</p></details>
+            <details><summary>Does Kwanja collect or hold money?</summary><p>No. Customers pay you directly, just as they do today. Kwanja keeps a record of those payments.</p></details>
+            <details><summary>Can a customer pay in instalments?</summary><p>Yes. Record each payment against the same sale. You can see the payment history and the amount still due.</p></details>
+            <details><summary>Are WhatsApp reminders automatic?</summary><p>No. Choose Remind on a customer’s balance to open a draft in WhatsApp. You can edit the message and decide when to send it.</p></details>
+            <details><summary>How do I record a supplier bill?</summary><p>Choose Add debt, then You owe. Enter the supplier’s name and the amount. Record payments as you make them.</p></details>
+            <details><summary>Can I use Kwanja on my phone?</summary><p>Yes. Open Kwanja in your phone’s browser. You can also add it to your home screen for quick access.</p></details>
+            <details><summary>Can I bring in or download my records?</summary><p>Yes. In the ledger, choose Import CSV to preview spreadsheet rows before adding them. Choose Export CSV to download the full ledger or just the records you’ve filtered.</p></details>
+          </div>
+        </section>
+        <section class="public-width public-cta" aria-labelledby="cta-heading">
+          <h2 id="cta-heading">Who owes you today?</h2>
+          <p>Start with one customer or bring your records over from a spreadsheet.</p>
+          <div class="cta-actions">
+            <a class="pill primary large" href="#signup">Start your ledger<svg class="icon" aria-hidden="true"><use href="#i-arrow"/></svg></a>
+            <button class="pill light public-install" type="button" data-action="install-app" hidden><svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>Install Kwanja</button>
+          </div>
+        </section>
+      </main>
+      <footer class="public-footer"><div class="public-width"><a class="brand" href="#home" aria-label="Kwanja home"><img src="logo/kwanja-lockup.svg" alt="Kwanja"></a><a href="#about">About us</a><a href="#questions">FAQ</a><a href="#login">Log in</a></div></footer>
+    </div>
+
+    <div class="auth-layout" id="auth-layout" hidden>
+      <aside class="auth-side">
+        <a class="brand" href="#home" aria-label="Kwanja home"><img src="logo/kwanja-lockup-reverse.svg" alt="Kwanja"></a>
+        <p class="auth-pitch">Know who owes you. <mark>Get paid faster.</mark></p>
+        <div class="auth-art" aria-hidden="true">
+          <div class="mini-ledger">
+            <div class="mini-head"><span>Westlands Device Repair</span><span class="mini-tag">Sample</span></div>
+            <div class="mini-row"><span class="contact-avatar avatar-0">AM</span><span class="mini-who"><b>Amina Mwangi</b><small>Laptop screen · deposit paid</small></span><span class="mini-amt"><b class="plus">+KES 6,200</b><small class="late">Overdue</small></span></div>
+            <div class="mini-row"><span class="contact-avatar avatar-3">MI</span><span class="mini-who"><b>Metro IT Services</b><small>Refurbished laptop</small></span><span class="mini-amt"><b class="plus">+KES 25,400</b><small>Due 20 Dec</small></span></div>
+            <div class="mini-row"><span class="contact-avatar avatar-1">CP</span><span class="mini-who"><b>City Parts Supply</b><small>Replacement screens</small></span><span class="mini-amt"><b class="minus">&minus;KES 18,400</b><small>Due 17 Dec</small></span></div>
+            <div class="mini-total"><span>Net outstanding</span><b>KES 13,200</b></div>
+          </div>
+        </div>
+      </aside>
+      <div class="auth-content">
+        <div class="auth-top">
+          <a class="auth-back" href="#home"><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg>Back to Kwanja</a>
+        </div>
+        <div class="auth-card">
+          <div class="w-step" data-step="email" hidden>
+            <nav class="auth-tabs" aria-label="Account"><a href="#login" data-auth="login">Log in</a><a href="#signup" data-auth="signup">Create account</a></nav>
+            <h1 tabindex="-1" id="auth-heading">Create your account</h1>
+            <p class="w-sub" id="auth-description">We will send a six-digit code to verify your email.</p>
+            <div class="auth-providers" id="auth-providers" hidden>
+              <button class="auth-provider" type="button" data-action="provider" data-provider="google" hidden><svg class="icon brand" aria-hidden="true"><use href="#i-google"/></svg>Continue with Google</button>
+              <button class="auth-provider" type="button" data-action="provider" data-provider="apple" hidden><svg class="icon brand" aria-hidden="true"><use href="#i-apple"/></svg>Continue with Apple</button>
+              <p class="auth-or"><span>or use your email</span></p>
+            </div>
+            <form class="auth-form" data-form="email">
+              <label class="field"><span>Email address</span><input name="email" type="email" inputmode="email" autocomplete="email" placeholder="you@business.co.ke" required></label>
+              <div class="field" id="auth-password-field" hidden><div class="field-head"><label for="auth-password">Password</label><button class="link" type="button" data-action="password-recovery">Forgot password?</button></div><div class="password-box"><input id="auth-password" name="password" type="password" autocomplete="current-password" disabled><button type="button" data-action="toggle-password" aria-controls="auth-password" aria-pressed="false">Show</button></div></div>
+              <div id="clerk-captcha"></div>
+              <p class="form-error" role="alert" hidden></p>
+              <button class="pill primary large block" type="submit">Send code</button>
+            </form>
+            <div class="auth-alt" id="password-options" hidden><p class="auth-or"><span>or</span></p><button class="pill auth-second" type="button" data-action="switch-login-method">Use an email code</button></div>
+            <p class="demo-only auth-demo-note">Demo mode. No email is sent and any six digits work.</p>
+          </div>
+          <div class="w-step" data-step="code" hidden>
+            <h1 tabindex="-1" id="auth-code-heading">Check your email</h1>
+            <p class="w-sub">Enter the six-digit code sent to <b id="otp-email"></b>. <span class="demo-only">For the demo, enter any six digits.</span></p>
+            <p class="w-sub otp-help" id="otp-help" hidden>Check spam or junk if the email hasn’t arrived. If you resend, use the latest code.</p>
+            <form class="auth-form" data-form="code">
+              <div class="otp-field">
+                <div class="otp-slots" id="otp-slots" aria-hidden="true"></div>
+                <input id="otp-input" class="otp-input" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" enterkeyhint="done" pattern="[0-9]{6}" required aria-label="Verification code, six digits">
+              </div>
+              <p class="form-error" role="alert" hidden></p>
+              <button class="pill primary large block" type="submit">Verify code</button>
+            </form>
+            <div class="auth-code-actions"><button class="link" type="button" data-action="change-email">Change email</button><button class="link" type="button" data-action="resend">Resend code</button></div>
+          </div>
+          <div class="w-step" data-step="business" hidden>
+            <h1 tabindex="-1">Set up your ledger</h1>
+            <p class="w-sub">Your business name appears in your ledger and in the reminders you prepare for customers.</p>
+            <form class="auth-form" data-form="business">
+              <label class="field"><span>Business name</span><input name="business" maxlength="100" autocomplete="organization" placeholder="e.g. Westlands Device Repair" required></label>
+              <p class="form-error" role="alert" hidden></p>
+              <button class="pill primary large block" type="submit">Create my ledger</button>
+            </form>
+            <p class="auth-switch"><button class="link" type="button" data-action="signout">Sign out</button></p>
+          </div>
+          <div class="w-step" data-step="password-setup" hidden>
+            <h1 tabindex="-1">Add a password</h1>
+            <p class="w-sub">Use a password for future logins, or keep using email codes. To set one, open your account and choose Security.</p>
+            <button class="pill primary large block" type="button" data-action="account-security">Open account settings</button>
+            <p class="auth-switch"><button class="link" type="button" data-action="open-ledger">Continue to my ledger</button></p>
+          </div>
+          <div class="w-step" data-step="callback" hidden><h1 tabindex="-1">Finishing sign-in</h1><p class="w-sub">One moment while we finish signing you in.</p><p class="form-error" role="alert" hidden></p></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <dialog id="dialog" aria-labelledby="dialog-title">
+    <div class="dialog-heading"><h2 id="dialog-title" tabindex="-1"></h2><button type="button" class="icon-button" data-action="close" aria-label="Close dialog"><svg class="icon"><use href="#i-close"/></svg></button></div>
+    <div id="dialog-content"></div>
+  </dialog>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
