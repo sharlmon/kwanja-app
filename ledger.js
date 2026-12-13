@@ -540,6 +540,46 @@ function selectCalendarDate(picker, value) {
   picker.querySelector('summary').focus();
 }
 
+// The phone's own contact picker, where the browser has one. Only the person chosen is shared with the page.
+const canPickContacts = () => Boolean(navigator.contacts?.select && window.ContactsManager);
+const pickButton = () => (canPickContacts()
+  ? html`<button class="button pick-contact" type="button" data-action="phone-contacts">${icon('people')}Choose from phone contacts</button>` : '');
+
+async function chooseFromPhone() {
+  const form = dialogContent.querySelector('form');
+  let person;
+  try {
+    [person] = await navigator.contacts.select(['name', 'tel'], { multiple: false });
+  } catch {
+    return; // closed without choosing
+  }
+  if (!person || !form.isConnected) return;
+  const { contact, phone } = form.elements;
+  const name = person.name?.[0]?.trim();
+  if (contact && !contact.readOnly && name) {
+    contact.value = name.slice(0, 80);
+    contact.dispatchEvent(new Event('input', { bubbles: true }));
+    contact.blur();
+  }
+  const numbers = person.tel || [];
+  const number = numbers.map(kenyanMobile).find(Boolean) || numbers[0];
+  if (phone && number) phone.value = number.slice(0, 24);
+  if (phone && !number) showError(form, 'That contact has no phone number. Type it in if you have it.');
+}
+
+// Choosing someone already in the ledger brings their saved number along.
+dialogContent.addEventListener('input', (event) => {
+  const { form, name, value } = event.target;
+  if (form?.dataset.form !== 'new' || !form.elements.phone) return;
+  const phone = form.elements.phone;
+  if (name === 'phone') { delete phone.dataset.filled; return; }
+  if (name !== 'contact' || (phone.value && !phone.dataset.filled)) return;
+  const saved = entries.find((entry) => entry.phone && entry.contact.toLowerCase() === value.trim().toLowerCase());
+  phone.value = saved ? saved.phone : '';
+  if (saved) phone.dataset.filled = '1';
+  else delete phone.dataset.filled;
+});
+
 function showNew(previous = null) {
   const names = [...new Set(entries.map((entry) => entry.contact))];
   const payable = previous?.direction === 'payable';
@@ -552,6 +592,7 @@ function showNew(previous = null) {
       ? html`<input name="contact" value="${escape(previous.contact)}" readonly>`
       : html`<input name="contact" maxlength="80" list="contact-names" placeholder="Customer or supplier name" required>`)}
     <datalist id="contact-names">${names.map((name) => html`<option value="${escape(name)}"></option>`).join('')}</datalist>
+    ${previous ? '' : pickButton()}
     ${field('Total amount (KES)', html`<input class="big" name="amount" type="number" inputmode="decimal" min="0.01" max="1000000000" step="0.01" placeholder="0" required>`)}
     ${workshopLedger ? html`<div class="field-grid">
       ${field('Job or sale type', html`<select name="kind"><option value="">Choose a type</option>${Object.entries(entryKinds).map(([key, label]) => html`<option value="${key}">${t(label)}</option>`).join('')}</select>`)}
@@ -559,7 +600,7 @@ function showNew(previous = null) {
     </div>
     <label class="field"${payable ? ' hidden' : ''}><span>Customer deposit already paid (optional)</span><input name="deposit" type="number" min="0" max="1000000000" step="0.01" inputmode="decimal" placeholder="KES"${payable ? ' disabled' : ''}></label>
     ${dateField('Pickup date (optional)', 'pickup_on')}
-    ${field('Contact’s mobile number (optional)', html`<input name="phone" type="tel" inputmode="tel" maxlength="24" placeholder="07XX XXX XXX" value="${escape(previous?.phone || '')}">`)}` : ''}
+    ${field('Contact’s mobile number (optional)', html`<input name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="24" placeholder="07XX XXX XXX" value="${escape(previous?.phone || '')}">`)}` : ''}
     ${dateField('Payment due date (optional)', 'due')}
     ${field('Note (optional)', html`<input name="note" maxlength="120" placeholder="e.g. Screen replacement">`)}
     <p class="form-error" role="alert" hidden></p>
@@ -674,7 +715,8 @@ function showReminder() {
   const entry = activeEntry;
   const message = reminderMessage(entry, businessName);
   showDialog(t('Send a reminder'), html`<form class="form" data-form="reminder">
-    ${field('Kenyan mobile number', html`<input type="tel" name="phone" placeholder="e.g. 07XX XXX XXX" maxlength="24" value="${escape(entry.phone || '')}" required>`, 'Call them, or open a WhatsApp draft to review and send.')}
+    ${field('Kenyan mobile number', html`<input type="tel" name="phone" autocomplete="tel" placeholder="e.g. 07XX XXX XXX" maxlength="24" value="${escape(entry.phone || '')}" required>`, 'Call them, or open a WhatsApp draft to review and send.')}
+    ${pickButton()}
     ${field('Message', html`<textarea name="message" rows="5" maxlength="700" required>${escape(message)}</textarea>`)}
     <p class="form-error" role="alert" hidden></p>
     <div class="form-actions"><div class="remind-ways">
@@ -691,7 +733,8 @@ function showFollowUp() {
   const entry = activeEntry;
   const customer = entry.direction === 'receivable';
   showDialog(t(customer ? 'Follow-up details' : 'Contact number'), html`<form class="form" data-form="follow-up">
-    ${field('Saved mobile number', html`<input name="phone" type="tel" maxlength="24" placeholder="07XX XXX XXX" value="${escape(entry.phone || '')}">`, 'Used in future WhatsApp drafts for this contact.')}
+    ${field('Saved mobile number', html`<input name="phone" type="tel" autocomplete="tel" maxlength="24" placeholder="07XX XXX XXX" value="${escape(entry.phone || '')}">`, 'Used in future WhatsApp drafts for this contact.')}
+    ${pickButton()}
     ${customer ? `${dateField('Promised payment date', 'promised_on', entry.promised_on || '', 'A promise date schedules the next follow-up. The original payment due date stays on the entry.')}
     <label class="workshop-check"><input name="contacted" type="checkbox">I contacted this customer today</label>` : ''}
     <p class="form-error" role="alert" hidden></p>
@@ -1076,6 +1119,7 @@ const clickActions = {
   key: pressKey,
   chip: (button) => setPayAmount(button.dataset.amount),
   call: callContact,
+  'phone-contacts': chooseFromPhone,
   remind: (button) => { activeEntry = entries.find((entry) => entry.id === button.dataset.entry); showReminder(); },
 };
 const submitActions = {
