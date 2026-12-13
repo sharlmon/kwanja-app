@@ -227,7 +227,7 @@ details[open] > .contact-summary .icon { transform: rotate(-90deg); }
 .fab { width: 48px; height: 48px; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--accent-fill); color: var(--accent-ink); transition: transform .25s var(--spring); }
 .fab:active { transform: scale(.92); }
 
-.hide-amounts :is(.wallets .wallet-value, .wallet-net strong, .wallet-overdue b, .balance-collected b, .claim-foot, .history-total, .detail-history li strong, .pay-left, .pay-balance small, .balance-figure span:last-child, .duo-pill strong, .row-amount, .day-money, .verdict strong, .dc-amount, .banner-copy p, .chip b, .detail-amount, .detail-summary p, .pay-amount b) { filter: blur(12px); user-select: none; }
+.hide-amounts :is(.wallets .wallet-value, .wallet-net strong, .wallet-overdue b, .balance-collected b, .claim-foot, .history-total, .detail-history li strong, .pay-left:not(.over), .pay-balance small, .balance-figure span:last-child, .duo-pill strong, .row-amount, .day-money, .verdict strong, .dc-amount, .banner-copy p, .chip b, .detail-amount, .detail-summary p) { filter: blur(12px); user-select: none; }
 
 /* sheets */
 dialog { width: min(100%, 480px); max-width: none; max-height: 94dvh; margin: auto auto 0; padding: 10px 18px calc(22px + env(safe-area-inset-bottom)); border: 0; border-radius: 34px 34px 0 0; background: var(--white); color: var(--ink); box-shadow: 0 -30px 60px -20px rgba(0, 0, 0, .4); overflow: auto; scroll-padding-block: 64px 14px; }
@@ -881,3 +881,28 @@ html.booting body > :not(.splash):not(svg) { visibility: hidden; }
 dialog.float .money-list { padding-bottom: 8px; }
 /* Cards without a pinned button keep their last row off the edge. */
 dialog.float:not(:has(.form-foot, .slip, .invoice-list, .money-list, .sale-done)) { padding-bottom: 18px; }
+
+/* One line per sale, with a coloured icon and a status. */
+.money-row .tool-icon { flex: none; width: 34px; height: 34px; }
+.money-row .tool-icon .icon { width: 17px; height: 17px; }
+.badge { display: inline-block; padding: 0 7px; border-radius: 99px; font-size: .7rem; font-style: normal; font-weight: 700; line-height: 1.6; background: var(--chip); color: var(--ink2); vertical-align: 1px; }
+.badge.owed { background: #fff0d2; color: #7a4b00; }
+.badge.held { background: #e3ecff; color: #1f3f8f; }
+.end-day { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; margin: 14px 0; padding: 14px; border: 1px solid var(--line); border-radius: 20px; }
+.end-day > .icon { width: 22px; height: 22px; }
+.end-day strong { display: block; font-size: .95rem; font-weight: 600; }
+.end-day small { display: block; color: var(--muted); font-size: .8rem; }
+.end-day .button { width: auto; min-height: 44px; margin: 0; padding: 0 16px; white-space: nowrap; }
+@media (max-width: 360px) { .end-day { grid-template-columns: auto minmax(0, 1fr); } .end-day .button { grid-column: 1 / -1; width: 100%; } }
+.pay-left.over, .live-sum .over dt { color: var(--minus); font-weight: 700; }
+.numpad { grid-template-columns: repeat(12, 1fr); }
+.numpad button { grid-column: span 4; }
+.numpad button:nth-child(n+10) { grid-column: span 3; }
+dialog.float fieldset:has([name="done"]) > div { flex-wrap: wrap; gap: 0; padding: 4px; border-radius: 18px; background: var(--card); }
+dialog.float fieldset:has([name="done"]) label { flex: 1 1 auto; }
+dialog.float fieldset:has([name="done"]) span { padding: 0 4px; border-radius: 14px; background: none; text-align: center; }
+dialog.float fieldset:has([name="done"]) input:checked + span { background: var(--black); }
+.shell .dock { transition: translate .25s var(--ease); }
+html.dock-away .shell .dock:not(:focus-within) { translate: 0 calc(100% + 40px); }
+html.scrolled .shell .topbar { padding-block: 2px; background: color-mix(in srgb, var(--white) 94%, transparent); }
+@container (max-width: 300px) { .money-row .tool-icon { display: none; } }

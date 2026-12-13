@@ -441,3 +441,4 @@ html { scroll-padding-block: calc(80px + env(safe-area-inset-top)) calc(96px + e
 }
 /* A spinner that does not turn looks stuck, so it keeps turning, slowly. */
 @media (prefers-reduced-motion: reduce) { html .spinner { animation: spin 2.4s linear infinite !important; } }
+@media (prefers-reduced-motion: no-preference) { .shell .dock { transition: translate .25s var(--ease) !important; } }

@@ -353,14 +353,33 @@ function periodRange() {
 
 const signedMoney = (cents) => `${cents > 0 ? '+' : cents < 0 ? '\u2212' : ''}${money(Math.abs(cents))}`;
 
+// A sale paid partly in cash and partly by M-Pesa is saved as two rows made together. Show it once.
+function groupRows(items) {
+  const groups = new Map();
+  items.forEach((item) => {
+    const key = item.sale_id && item.flow === 'in' ? `${item.sale_id}|${item.created_at}|${item.purpose}|${item.reversed}` : item.id;
+    groups.set(key, [...(groups.get(key) || []), item]);
+  });
+  return [...groups.values()].map((parts) => ({ ...parts[0], parts, cents: parts.reduce((total, part) => total + part.cents, 0) }));
+}
+
+const flowIcons = { in: ['green', 'in'], out: ['orange', 'out'], transfer: ['', 'repeat'], credit: ['blue', 'ledger'] };
+
 function moneyRow(item) {
+  const parts = item.parts || [item];
+  parts.forEach((part) => txnIndex.set(part.id, part));
   const title = item.purpose === 'transfer' ? `Moved ${item.flow === 'out' ? 'from' : 'to'} ${methodNames[item.method]}` : item.description || item.category || purposeNames[item.purpose];
-  const detail = [purposeNames[item.purpose], item.contact, methodNames[item.method], item.date === localDate() ? clockFormat.format(new Date(item.created_at)) : displayDate(item.date)]
-    .filter((part, index, parts) => part && part !== title && parts.indexOf(part) === index).join(' · ');
+  const entry = item.entry_id && entries.find((other) => other.id === item.entry_id);
+  const badge = item.reversed ? ['removed', t('Removed')] : item.purpose === 'credit' ? ['owed', t('On credit')]
+    : item.purpose === 'deposit' ? ['held', t('Deposit')] : item.purpose === 'sale' && entry && outstanding(entry) > 0 ? ['owed', t('Part paid')] : null;
+  const methods = [...new Set(parts.map((part) => methodNames[part.method]).filter(Boolean))].join(' + ');
+  const detail = [badge ? '' : purposeNames[item.purpose], item.contact, methods, item.date === localDate() ? clockFormat.format(new Date(item.created_at)) : displayDate(item.date)]
+    .filter((part, index, all) => part && part !== title && all.indexOf(part) === index).join(' · ');
   const amount = item.flow ? signedMoney(item.flow === 'in' ? item.cents : -item.cents) : money(item.cents);
-  txnIndex.set(item.id, item);
+  const [tone, name] = flowIcons[item.purpose === 'transfer' ? 'transfer' : item.flow || 'credit'];
   return html`<button type="button" data-action="txn" data-id="${item.id}" class="money-row" data-flow="${item.flow || 'credit'}" data-removed="${item.reversed}">
-    <span class="row-main"><strong>${escape(title)}</strong><small>${escape(item.reversed ? `${t('Removed')} · ${detail}` : detail)}</small></span>
+    <span class="tool-icon ${tone}" aria-hidden="true">${icon(name)}</span>
+    <span class="row-main"><strong>${escape(title)}</strong><small>${badge ? `<i class="badge ${badge[0]}">${escape(badge[1])}</i> ` : ''}${escape(detail)}</small></span>
     <b class="day-money">${amount}</b></button>`;
 }
 
@@ -375,7 +394,9 @@ function paintDay(totals) {
   const split = (by) => Object.entries(methodNames).filter(([key]) => key !== 'unknown' || by[key]).map(([key, name]) => `<span>${name} <b class="day-money">${formatAmount(by[key])}</b></span>`).join('');
   const tile = (tone, label, cents, attributes) => html`<${attributes.startsWith('href') ? 'a' : 'button type="button"'} class="day-tile ${tone}" ${attributes}><span>${label}</span><strong class="day-money">${money(cents)}</strong></${attributes.startsWith('href') ? 'a' : 'button'}>`;
   const extras = [['Refunded', totals.refunded_cents], ['Owner took', totals.withdrawn_cents], ['New balances owed', totals.new_credit_cents], ['Old debts collected', totals.recovered_cents]].filter(([, cents]) => cents);
-  const recent = dayItems.filter((item) => !item.correction).slice(0, 4);
+  const recent = groupRows(dayItems.filter((item) => !item.correction && !item.reversed)).slice(0, 4);
+  const closeOn = periodRange()[1];
+  const closeText = closeOn === localDate() ? 'Review today’s cash and sales.' : closeOn === daysFromToday(-1) ? 'Review yesterday’s cash and sales.' : `Review cash and sales for ${displayDate(closeOn)}.`;
   byId('day-figures').innerHTML = html`
     <button type="button" class="day-hero" data-action="day-list" data-list="received">
       <span>Money received</span><strong class="day-money">${money(totals.received_cents)}</strong>
@@ -390,8 +411,8 @@ function paintDay(totals) {
     <div class="day-net"><span><strong>Net cash flow</strong><small>After money paid out</small></span><b class="day-money">${signedMoney(totals.net_cents)}</b></div>
     <details class="net-help"><summary>What is this?</summary><p>Money that came in, less money that went out. It is not profit: stock you still have and money owed to you are not in it.</p></details>
     ${extras.length ? `<dl class="day-extras">${extras.map(([label, cents]) => `<div><dt>${label}</dt><dd class="day-money">${money(cents)}</dd></div>`).join('')}</dl>` : ''}
-    <a class="button primary close-day-link" href="#closing">Close the day</a>
-    <div class="section-head"><h2>Transactions</h2><a class="more" href="#history">See all</a></div>
+    <section class="end-day">${icon('calendar')}<span><strong>End of day</strong><small>${closeText}</small></span><a class="button" href="#closing" data-action="close-day" data-day="${closeOn}">Close day</a></section>
+    <div class="section-head"><h2>Transactions</h2><a class="more" href="#history" data-action="see-all">See all</a></div>
     <div class="money-list">${recent.map(moneyRow).join('') || empty('No money recorded in this period.')}</div>`;
 }
 
@@ -419,7 +440,7 @@ async function renderDay() {
 
 function showDayList(name) {
   const [title, keep] = dayLists[name];
-  const rows = dayItems.filter((item) => !item.correction && keep(item));
+  const rows = groupRows(dayItems.filter((item) => !item.correction && !item.reversed && keep(item)));
   showDialog(t(title), `<div class="money-list">${rows.map(moneyRow).join('') || empty('Nothing recorded in this period.')}</div>`, null, 'float');
 }
 
@@ -838,6 +859,7 @@ function setPayAmount(value) {
   const label = digitsLabel(value);
   display.querySelector('b').textContent = label;
   form.querySelector('.pay-left').textContent = leftAfter(value);
+  form.querySelector('.pay-left').classList.toggle('over', amountToCents(value) > outstanding(activeEntry));
   display.classList.toggle('long', label.length > 8);
   display.classList.toggle('over', amountToCents(value) > outstanding(activeEntry));
   display.classList.toggle('empty-amount', !value);
@@ -867,9 +889,9 @@ function showPayment(amount = '', reference = '') {
     <div class="pay-to">${avatar(entry.contact)}<span><strong>${escape(entry.contact)}</strong><small>${escape(entry.job_reference || t(directions[entry.direction]))}</small></span></div>
     <input type="hidden" name="amount" value="${escape(String(amount))}">
     <output class="pay-amount${label.length > 8 ? ' long' : ''}${amount ? '' : ' empty-amount'}" aria-live="polite"><span>KES</span><b>${label}</b></output>
-    <p class="pay-left">${leftAfter(amount)}</p>
+    <p class="pay-left${amountToCents(String(amount)) > remaining ? ' over' : ''}">${leftAfter(amount)}</p>
     <div class="pay-balance"><span class="pay-balance-icon">${icon('wallet')}</span><span><strong>${t('Balance')}</strong><small>${money(remaining)}</small></span><button type="button" data-action="chip" data-amount="${remaining / 100}">${t('Pay full')}</button></div>
-    <div class="numpad">${['1', '2', '3', '4', '5', '6', '7', '8', '9', '000', '0'].map((key) => html`<button type="button" data-action="key" data-key="${key}">${key}</button>`).join('')}<button type="button" data-action="key" data-key="del" aria-label="Delete last digit">${icon('back')}</button></div>
+    <div class="numpad">${['1', '2', '3', '4', '5', '6', '7', '8', '9', '.', '0', '000'].map((key) => `<button type="button" data-action="key" data-key="${key}"${key === '.' ? ' aria-label="Decimal point"' : ''}>${key}</button>`).join('')}<button type="button" data-action="key" data-key="del" aria-label="Delete last digit">${icon('back')}</button></div>
     ${financeReady ? choices('Payment method', 'method', payMethods, reference ? 'mpesa' : '') : ''}
     <div class="pay-links"><button type="button" data-action="sms">${mpesaLogo}${t('Paste M-Pesa SMS')}</button><button type="button" data-action="back">${t('Back')}</button></div>
     <details class="ref"><summary>${t('Add M-Pesa reference')}</summary>${field('Reference', html`<input name="reference" maxlength="40" value="${escape(reference)}" placeholder="e.g. confirmation code">`)}</details>
@@ -1346,6 +1368,8 @@ function showSale(preset = {}) {
     ${choices('Payment status', 'paid', [['all', 'Paid in full'], ['part', 'Partial'], ['later', 'On credit']], 'all')}
     <div data-show="paid=part" hidden>${textInput('part', 'Amount paid now', '', 'inputmode="decimal"')}</div>
     <dl class="live-sum" data-show="paid=part,later" hidden aria-live="polite"></dl>
+    <div data-slot="repair"></div>
+    <div data-status>${choices('Repair status', 'done', [['no', 'In progress'], ['yes', 'Completed']], 'yes')}</div>
     <div data-slot="needed"></div>
     <div data-show="paid=all,part">${choices('Payment method', 'method', [...payMethods, ['mixed', 'Mixed']], preset.reference ? 'mpesa' : '')}</div>
     <div data-show="method=mixed" data-also="paid=all,part" hidden><div class="split-inputs">${payMethods.map(([key, name]) => textInput(`split_${key}`, name, '', 'inputmode="decimal"')).join('')}</div><p class="allocate" role="status"></p></div>
@@ -1356,7 +1380,7 @@ function showSale(preset = {}) {
         <div data-show="paid=part,later" hidden>${textInput('due', 'Balance due on', '', 'type="date"')}</div>
       </div></div>
       ${textInput('description', 'What was sold or repaired', '', 'maxlength="120"')}
-      <label class="check"><input type="checkbox" name="done" checked><span>Work finished or goods handed over</span></label>
+      <div data-slot="status"></div>
       ${textInput('reference', 'M-Pesa code', preset.reference || '', 'maxlength="40"')}
       ${textInput('date', 'Date of sale', localDate(), `type="date" max="${localDate()}"`)}
     </details>
@@ -1463,7 +1487,7 @@ async function submitSale(form, values) {
   if (paid < cents && !values.contact.trim()) return showError(form, 'Add the customer’s name for the unpaid balance.');
   const saved = await submitToApi(form, '/sales', {
     cents, category, payments, contact: values.contact.trim(), description: values.description.trim(),
-    done: values.done === 'on', phone: values.phone.trim() || null,
+    done: values.done === 'yes', phone: values.phone.trim() || null,
     due: (paid < cents && values.due) || null, date: values.date && values.date !== localDate() ? values.date : null,
   });
   if (!saved) return;
@@ -2184,6 +2208,17 @@ function syncRecordForm(form) {
   form.querySelectorAll('[data-show]').forEach((part) => {
     part.hidden = !(matches(part.dataset.show) && (!part.dataset.also || matches(part.dataset.also)));
   });
+  const status = form.querySelector('[data-status]');
+  if (status) {
+    // A repair asks up front, because it decides whether the money is a sale or a deposit.
+    const repair = form.elements.category.value === 'Repairs';
+    const place = form.querySelector(`[data-slot="${repair ? 'repair' : 'status'}"]`);
+    if (status.parentElement !== place) place.append(status);
+    status.querySelector('legend').textContent = repair ? 'Repair status' : 'Handed over to the customer?';
+    const [no, yes] = status.querySelectorAll('span');
+    no.textContent = repair ? 'In progress' : 'Not yet';
+    yes.textContent = repair ? 'Completed' : 'Yes';
+  }
   const customer = form.querySelector('[data-customer]');
   if (!customer) return;
   const paid = form.elements.paid.value;
@@ -2196,7 +2231,8 @@ function updateSaleSums(form) {
   const total = typedCents(form.elements.amount.value);
   const paid = form.elements.paid.value === 'later' ? 0 : form.elements.paid.value === 'part' ? typedCents(form.elements.part.value) : total;
   form.querySelector('.live-sum').innerHTML = [['Total sale', total], ['Paid now', paid], ['Balance remaining', Math.max(total - paid, 0)]]
-    .map(([label, cents]) => `<div><dt>${label}</dt><dd>${money(cents)}</dd></div>`).join('');
+    .map(([label, cents]) => `<div><dt>${label}</dt><dd>${money(cents)}</dd></div>`).join('')
+    + (total && paid > total ? `<div class="over"><dt>Paid now is ${money(paid - total)} more than the sale.</dt></div>` : '');
   const given = payMethods.reduce((sum, [key]) => sum + typedCents(form.elements[`split_${key}`].value), 0);
   const left = paid - given;
   const note = form.querySelector('.allocate');
@@ -2212,15 +2248,20 @@ const txnHistory = { start: '', end: '', kind: 'all', method: 'all', query: '', 
 function historyMatches() {
   const query = searchText(txnHistory.query);
   const digits = query.replace(/[,\s]/g, '');
-  return txnHistory.items.filter((item) => !item.correction
+  const wanted = /^\d+(\.\d+)?$/.test(digits) ? amountToCents(digits) : 0;
+  const all = txnHistory.items.filter((item) => !item.correction);
+  const found = new Set(!query ? all : groupRows(all).filter((group) => {
+    const total = group.entry_id && entries.find((entry) => entry.id === group.entry_id)?.cents;
+    return group.parts.some((part) => searchText(`${part.description} ${part.category} ${part.contact} ${part.reference}`).includes(query))
+      || (wanted && [group.cents, total, ...group.parts.map((part) => part.cents)].includes(wanted));
+  }).flatMap((group) => group.parts));
+  return all.filter((item) => found.has(item)
     && (txnHistory.kind === 'all' || historyPurposes[txnHistory.kind].includes(item.purpose))
-    && (txnHistory.method === 'all' || item.method === txnHistory.method)
-    && (!query || searchText(`${item.description} ${item.category} ${item.contact} ${item.reference}`).includes(query)
-      || (/^\d+(\.\d+)?$/.test(digits) && item.cents === amountToCents(digits))));
+    && (txnHistory.method === 'all' || item.method === txnHistory.method));
 }
 
 function paintHistory() {
-  const items = historyMatches();
+  const items = groupRows(historyMatches());
   const days = new Map();
   items.forEach((item) => days.set(item.date, [...(days.get(item.date) || []), item]));
   const sum = (list, flow) => list.filter((item) => item.flow === flow && !item.reversed && item.purpose !== 'transfer').reduce((total, item) => total + item.cents, 0);
@@ -2432,6 +2473,8 @@ byId('closing-view').addEventListener('submit', (event) => {
 });
 
 const clickActions = {
+  'close-day': (button) => { closingDay = button.dataset.day; },
+  'see-all': () => { const [start, end] = periodRange(); Object.assign(txnHistory, { start, end, kind: 'all', method: 'all', query: '' }); },
   'history-export': exportHistory,
   'report-toggle': (button) => saveNotifications({ [button.dataset.key]: !reportSettings[button.dataset.key] }, button.dataset.key),
   'reopen-day': reopenDay,
@@ -3303,7 +3346,6 @@ dialog.addEventListener('keydown', (event) => {
   if (!event.ctrlKey && !event.metaKey && !event.altKey && !event.target.matches('input, textarea')) {
     const key = event.key === 'Backspace' ? 'del' : event.key;
     if (/^(?:[0-9.]|del)$/.test(key)) {
-      // The pad has no decimal key, so cents are typed on a keyboard.
       if (dialog.querySelector('[data-form="payment"] .numpad')) { event.preventDefault(); pressKey({ dataset: { key } }); return; }
     }
   }
@@ -3416,7 +3458,20 @@ byId('ledger-search').addEventListener('submit', (event) => {
 });
 // The keyboard shrinks the visible area; the floating card must stay inside it.
 window.visualViewport?.addEventListener('resize', () => document.documentElement.style.setProperty('--visible-height', `${window.visualViewport.height}px`));
+// The bottom bar steps out of the way while you read down a page and returns when you scroll back.
+let lastScroll = 0;
+window.addEventListener('scroll', () => {
+  const root = document.documentElement;
+  root.classList.toggle('scrolled', scrollY > 24);
+  if (Math.abs(scrollY - lastScroll) < 8 && scrollY > 40) return;
+  root.classList.toggle('dock-away', scrollY > lastScroll && scrollY > 120 && innerHeight + scrollY < root.scrollHeight - 40);
+  lastScroll = scrollY;
+}, { passive: true });
+
 window.addEventListener('hashchange', () => {
+  document.documentElement.classList.remove('dock-away');
+  // Leaving the close-day screen forgets the chosen day, so it opens on today next time.
+  if (!location.hash.startsWith('#closing')) closingDay = '';
   if (publicHashes.has(location.hash) || ['#signup', '#login'].includes(location.hash) || !welcome.hidden) {
     publicRoute();
     return;
