@@ -2,6 +2,17 @@
 
 (() => {
   const swahili = Object.fromEntries(`
+Payment => Malipo
+Remind => Kumbusha
+Yesterday => Jana
+Details => Maelezo
+New entry => Rekodi mpya
+Balance => Salio
+Pay full => Lipa yote
+Leaves {amount} => Inabaki {amount}
+{amount} paid => {amount} imelipwa
+Who is paying? => Nani analipa?
+More than the balance => Imezidi salio
 Kwanja | Tech shop and repair ledger => Kwanja | Daftari la madeni kwa maduka ya teknolojia na ukarabati
 Skip to content => Ruka hadi kwenye maudhui
 Kwanja home => Mwanzo wa Kwanja

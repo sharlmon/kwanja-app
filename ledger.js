@@ -225,22 +225,13 @@ const signed = (entry) => (!outstanding(entry) ? money(entry.cents) : `${entry.d
 
 function entryRow(entry, compact = false) {
   const status = entryStatus(entry);
+  const what = escape(compact === true ? `${t(directions[entry.direction])} · ${t('added')} ${displayDate(entry.date)}` : entryDescription(entry));
+  const who = escape(compact === true ? entryDescription(entry) : entry.contact);
   return html`<button class="entry-row${compact === true ? ' compact' : ''}" type="button" data-action="detail" data-direction="${entry.direction}" data-settled="${!outstanding(entry)}" data-entry="${escape(entry.id)}">
-    ${compact === true ? '' : avatar(entry.contact)}
-    <span class="row-main"><strong>${escape(compact === true ? entryDescription(entry) : entry.contact)}</strong><small>${compact === true ? `${t(directions[entry.direction])} · ${t('added')} ${displayDate(entry.date)}` : escape(entryDescription(entry))}</small></span>
+    ${compact === true ? '' : html`<span class="row-face">${avatar(entry.contact)}<span class="row-badge ${entry.direction}" aria-hidden="true">${icon(entry.direction === 'receivable' ? 'in' : 'out')}</span></span>`}
+    <span class="row-main"><small>${what}</small><strong>${who}</strong></span>
     <span class="row-side"><strong class="row-amount"><span class="sr-only">${t(directions[entry.direction])}, </span>${signed(entry)}</strong>
     <small class="row-status ${status.color}">${status.text}</small></span>
-  </button>`;
-}
-
-function entryCard(entry) {
-  const status = entryStatus(entry);
-  const settled = !outstanding(entry);
-  return html`<button class="debt-card ${settled ? 'settled' : entry.direction}" type="button" data-action="detail" data-direction="${entry.direction}" data-entry="${escape(entry.id)}">
-    <span class="dc-top"><strong class="dc-name">${escape(entry.contact)}</strong><span class="dc-chip ${status.color}">${status.text}</span></span>
-    <span class="dc-amount"><span class="sr-only">${t(directions[entry.direction])}, </span>${money(settled ? entry.cents : outstanding(entry))}</span>
-    <span class="dc-foot"><span>${escape(entryDescription(entry))}</span><span>${t(directions[entry.direction])}</span></span>
-    <span class="dc-mark" aria-hidden="true">Kwanja</span>
   </button>`;
 }
 
@@ -261,8 +252,8 @@ function renderFollowUp(due, today) {
   byId('follow-all').hidden = !due.length;
   return groups.filter(([, group]) => group.length).map(([title, group]) => html`<div class="follow-group"><h3>${t(title)} <span>${group.length}</span></h3>
     ${group.slice(0, 4).map((entry) => html`<div class="follow-item"><button class="follow-record" type="button" data-action="detail" data-entry="${escape(entry.id)}">
-      <strong>${escape(entry.contact)}</strong><small>${escape(entryDescription(entry))}</small>
-      ${entry.last_follow_up ? html`<small>${t('Last contacted')} ${displayDate(entry.last_follow_up)}</small>` : ''}
+      ${avatar(entry.contact)}<span class="row-main"><small>${escape(entryDescription(entry))}</small><strong>${escape(entry.contact)}</strong>
+      ${entry.last_follow_up ? html`<small>${t('Last contacted')} ${displayDate(entry.last_follow_up)}</small>` : ''}</span>
       <span class="row-amount">${money(outstanding(entry))}</span>
     </button><button class="round" type="button" data-action="remind" data-entry="${escape(entry.id)}" aria-label="${escape(t('Open WhatsApp draft for {contact}', { contact: entry.contact }))}">${icon('whatsapp')}</button></div>`).join('')}
     </div>`).join('') || empty('No customer balances need follow-up today.');
@@ -286,6 +277,7 @@ function renderOverview() {
   overdueChip.hidden = !overdueTotal;
   overdueChip.innerHTML = overdueTotal ? t('{amount} overdue', { amount: `<b>${money(overdueTotal)}</b>` }) : '';
   byId('receivable-total').textContent = walletLayout ? formatAmount(receiveTotal) : money(receiveTotal);
+  byId('receivable-total').parentElement.classList.toggle('long', formatAmount(receiveTotal).length > 9);
   byId('payable-total').textContent = walletLayout ? formatAmount(payTotal) : money(payTotal);
   byId('receivable-count').textContent = plural(receivable.length, 'open debt');
   byId('payable-count').textContent = plural(payable.length, 'open bill');
@@ -310,7 +302,15 @@ function renderOverview() {
   followList.innerHTML = workshopLedger ? renderFollowUp(queue, today) : chase.map((entry) => html`<button class="chase" type="button" data-action="detail" data-entry="${escape(entry.id)}" data-direction="${entry.direction}">
     <span class="chase-face">${avatar(entry.contact)}<span class="chase-badge ${entry.direction}" aria-hidden="true">${icon(entry.direction === 'receivable' ? 'in' : 'out')}</span></span>
     <span class="chase-name">${escape(entry.contact.split(/\s+/)[0])}</span></button>`).join('') || empty('Nothing open yet.');
-  byId('recent-list').innerHTML = sortedEntries().slice(0, 4).map(entryRow).join('') || empty('Nothing here yet.');
+  let day = '';
+  byId('recent-list').innerHTML = sortedEntries().slice(0, 5).map((entry) => {
+    const label = entry.date === today ? t('Today') : entry.date === daysFromToday(-1) ? t('Yesterday') : displayDate(entry.date);
+    const head = label === day ? '' : html`<h3 class="day-head">${label}</h3>`;
+    day = label;
+    return head + entryRow(entry);
+  }).join('') || empty('Nothing here yet.');
+  byId('quick-remind').href = workshopLedger ? '#ledger/followup' : '#ledger/receivable';
+  byId('shop-name').textContent = businessName || 'Kwanja';
 }
 
 function route() {
@@ -354,15 +354,12 @@ function renderLedger() {
 
   const owedTo = rows.filter((entry) => entry.direction === 'receivable').reduce((sum, entry) => sum + outstanding(entry), 0);
   const owe = rows.filter((entry) => entry.direction === 'payable').reduce((sum, entry) => sum + outstanding(entry), 0);
-  byId('ledger-sub').textContent = [query ? plural(rows.length, 'match', 'matches') : plural(rows.length, 'entry', 'entries'), owedTo ? t('{amount} owed to you', { amount: money(owedTo) }) : '', owe ? t('{amount} you owe', { amount: money(owe) }) : ''].filter(Boolean).join(' · ');
+  const visible = !document.documentElement.classList.contains('hide-amounts');
+  byId('ledger-sub').textContent = [query ? plural(rows.length, 'match', 'matches') : plural(rows.length, 'entry', 'entries'), visible && owedTo ? t('{amount} owed to you', { amount: money(owedTo) }) : '', visible && owe ? t('{amount} you owe', { amount: money(owe) }) : ''].filter(Boolean).join(' · ');
   const list = byId('ledger-list');
-  if (rows.length && query) {
-    list.innerHTML = html`<div class="search-results">${rows.map((entry) => entryRow(entry)).join('')}</div>`;
-  } else {
-    list.innerHTML = rows.map(entryCard).join('') || (entries.length
-      ? empty(query ? (filter === 'all' ? 'No entries match your search.' : 'No matches in this filter. Choose All to search the full ledger.') : 'No entries in this view.')
-      : emptyLedger());
-  }
+  list.innerHTML = rows.length ? html`<div class="search-results">${rows.map((entry) => entryRow(entry)).join('')}</div>` : (entries.length
+    ? empty(query ? (filter === 'all' ? 'No entries match your search.' : 'No matches in this filter. Choose All to search the full ledger.') : 'No entries in this view.')
+    : emptyLedger());
 }
 
 function renderContacts() {
@@ -564,30 +561,34 @@ function showDetail(entry) {
   activeEntry = entry;
   const balance = outstanding(entry);
   const status = entryStatus(entry);
-  const actions = balance > 0 ? html`<div class="detail-actions">
-    <button class="button primary" type="button" data-action="payment">Record payment</button>
-    ${entry.direction === 'receivable' ? html`<button class="button" type="button" data-action="reminder">${icon('whatsapp').replace('class="icon"', 'class="icon wa"')} ${t('WhatsApp reminder')}</button>` : ''}
-  </div>` : '';
   const history = [...entry.payments].reverse().map((payment) => html`<li>
     <span>${displayDate(payment.date)}${payment.is_deposit ? ` · ${t('Deposit')}` : ''}${payment.reference ? ` · ${escape(payment.reference)}` : ''}</span><strong>${money(payment.cents)}</strong>
   </li>`).join('');
   const deposit = entry.payments.find((payment) => payment.is_deposit);
+  const paid = paidTotal(entry);
   const details = [
-    entry.phone && ['Mobile number', entry.phone],
     entry.pickup_on && ['Pickup', displayDate(entry.pickup_on)],
     entry.promised_on && ['Promised payment', displayDate(entry.promised_on)],
     entry.last_follow_up && ['Last contacted', displayDate(entry.last_follow_up)],
   ].filter(Boolean);
-  showDialog(entry.contact, html`<div class="detail-summary ${balance ? entry.direction : 'settled'}"><p>${t(directions[entry.direction])} · ${status.text}</p>
-    <strong class="detail-amount">${money(balance)}</strong><p>${t('Original amount')} ${money(entry.cents)}${deposit ? ` · ${t('Deposit')} ${money(deposit.cents)}` : ''}</p></div>
-    <p class="detail-meta">${t('Added')} ${displayDate(entry.date)} · ${escape(entryDescription(entry))}</p>
-    ${details.length ? html`<dl class="workshop-meta">${details.map(([label, value]) => html`<div><dt>${t(label)}</dt><dd>${escape(value)}</dd></div>`).join('')}</dl>` : ''}
-    ${actions}
-    <div class="detail-tools">
-      ${workshopLedger ? html`<button class="link workshop-details" type="button" data-action="follow-up">${t(entry.direction === 'receivable' ? 'Follow-up details' : 'Contact number')}</button>` : ''}
-      <button class="link workshop-details" type="button" data-action="repeat-entry">New entry for this contact</button>
+  const tile = (action, name, label) => html`<button type="button" data-action="${action}">${icon(name)}<span>${t(label)}</span></button>`;
+  showDialog(entry.contact, html`<div class="detail-top ${balance ? entry.direction : 'settled'}">
+      <div><strong class="detail-amount${formatAmount(balance).length > 9 ? ' long' : ''}">${money(balance)}</strong><p>${t(directions[entry.direction])} · <span class="${status.color}">${status.text}</span></p></div>
     </div>
-    <section class="detail-history"><h3>Payment history</h3>${history ? html`<ul>${history}</ul>` : html`<p class="help">No payments recorded yet.</p>`}</section>`);
+    <div class="claim-card">
+      <div class="claim-head"><img src="../logo/kwanja-mark.svg" alt=""><span>${escape(entry.job_reference || t(entryKinds[entry.kind]))}</span></div>
+      <p class="claim-job">${escape(entry.note || entryDescription(entry))}</p>
+      <div class="claim-foot"><span><small>${t('Original amount')}</small>${money(entry.cents)}</span><span><small>${t('Added')}</small>${displayDate(entry.date)}</span></div>
+    </div>
+    <div class="tiles">
+      ${balance > 0 && entry.direction === 'receivable' ? tile('reminder', 'send', 'Remind') : ''}
+      ${workshopLedger ? tile('follow-up', 'edit', 'Details') : ''}
+      ${tile('repeat-entry', 'repeat', 'New entry')}
+    </div>
+    ${balance > 0 ? html`<button class="button primary block-pay" type="button" data-action="payment">${icon('down')}<span>${t('Record payment')}</span></button>` : ''}
+    <section class="detail-history"><h3>${t('Payment history')}</h3><p class="history-total">${t('{amount} paid', { amount: money(paid) })}${deposit ? ` · ${t('Deposit')} ${money(deposit.cents)}` : ''}</p>${history ? html`<ul>${history}</ul>` : html`<p class="help">${t('No payments recorded yet.')}</p>`}</section>
+    ${entry.phone ? html`<section class="detail-link"><span>${icon('phone')}</span><span><small>${t('Mobile number')}</small><strong>${escape(entry.phone)}</strong></span></section>` : ''}
+    ${details.length ? html`<dl class="workshop-meta">${details.map(([label, value]) => html`<div><dt>${t(label)}</dt><dd>${escape(value)}</dd></div>`).join('')}</dl>` : ''}`);
 }
 
 const digitsLabel = (value) => {
@@ -600,7 +601,10 @@ function setPayAmount(value) {
   if (!form) return;
   form.elements.amount.value = value;
   const display = form.querySelector('.pay-amount');
-  display.querySelector('b').textContent = digitsLabel(value);
+  const label = digitsLabel(value);
+  display.querySelector('b').textContent = label;
+  form.querySelector('.pay-left').textContent = leftAfter(value);
+  display.classList.toggle('long', label.length > 8);
   display.classList.toggle('over', amountToCents(value) > outstanding(activeEntry));
   display.classList.toggle('empty-amount', !value);
   form.querySelector('.form-error').hidden = true;
@@ -610,24 +614,29 @@ function pressKey(button) {
   const input = dialogContent.querySelector('[name=amount]');
   let next = button.dataset.key === 'del' ? input.value.slice(0, -1) : input.value + button.dataset.key;
   next = next.replace(/^0+(?=\d)/, '');
-  if (next.length <= 10) setPayAmount(next === '0' ? '' : next);
+  if (next === '.') next = '0.';
+  if (/^\d{0,10}(?:\.\d{0,2})?$/.test(next)) setPayAmount(next);
 }
+
+const leftAfter = (value) => (amountToCents(value) > outstanding(activeEntry)
+  ? t('More than the balance')
+  : t('Leaves {amount}', { amount: money(outstanding(activeEntry) - amountToCents(value)) }));
 
 function showPayment(amount = '', reference = '') {
   const entry = activeEntry;
   const remaining = outstanding(entry);
-  const chips = [['Full', remaining], ['Half', Math.round(remaining / 2)], ['1,000', 100000], ['500', 50000]].filter(([, cents]) => cents > 0 && cents <= remaining);
+  const label = digitsLabel(amount);
   showDialog(t('Record payment'), html`<form class="form pay" data-form="payment">
-    <div class="pay-to">${avatar(entry.contact)}<span><strong>${escape(entry.contact)}</strong><small>${t(directions[entry.direction])} · ${t('{amount} remaining', { amount: money(remaining) })}</small></span></div>
+    <div class="pay-to">${avatar(entry.contact)}<span><strong>${escape(entry.contact)}</strong><small>${escape(entry.job_reference || t(directions[entry.direction]))}</small></span></div>
     <input type="hidden" name="amount" value="${escape(String(amount))}">
-    <output class="pay-amount${amount ? '' : ' empty-amount'}" aria-live="polite"><span>KES</span><b>${digitsLabel(amount)}</b></output>
-    <div class="chips">${chips.map(([label, cents]) => html`<button type="button" data-action="chip" data-amount="${cents / 100}">${t(label)}</button>`).join('')}</div>
-    <div class="numpad">${['1', '2', '3', '4', '5', '6', '7', '8', '9', '000', '0'].map((key) => html`<button type="button" data-action="key" data-key="${key}">${key}</button>`).join('')}<button type="button" data-action="key" data-key="del" aria-label="Delete last digit"><svg class="icon"><use href="#i-back"/></svg></button></div>
-    <details class="ref"><summary>Add M-Pesa reference</summary>${field('Reference', html`<input name="reference" maxlength="40" value="${escape(reference)}" placeholder="e.g. confirmation code">`)}</details>
+    <output class="pay-amount${label.length > 8 ? ' long' : ''}${amount ? '' : ' empty-amount'}" aria-live="polite"><span>KES</span><b>${label}</b></output>
+    <p class="pay-left">${leftAfter(amount)}</p>
+    <div class="pay-balance"><span class="pay-balance-icon">${icon('wallet')}</span><span><strong>${t('Balance')}</strong><small>${money(remaining)}</small></span><button type="button" data-action="chip" data-amount="${remaining / 100}">${t('Pay full')}</button></div>
+    <div class="numpad">${['1', '2', '3', '4', '5', '6', '7', '8', '9', '000', '0'].map((key) => html`<button type="button" data-action="key" data-key="${key}">${key}</button>`).join('')}<button type="button" data-action="key" data-key="del" aria-label="Delete last digit">${icon('back')}</button></div>
     <p class="form-error" role="alert" hidden></p>
-    <div class="form-actions"><button class="button primary" type="submit">Record payment</button>
-    <div class="pair"><button class="button" type="button" data-action="sms"><img class="brand-mark" src="brands/mpesa.svg" alt="">Paste M-Pesa SMS</button>
-    <button class="button" type="button" data-action="back">Back</button></div></div>
+    <button class="button primary" type="submit">${t('Record payment')}</button>
+    <div class="pay-links"><button type="button" data-action="sms">${t('Paste M-Pesa SMS')}</button><button type="button" data-action="back">${t('Back')}</button></div>
+    <details class="ref"><summary>${t('Add M-Pesa reference')}</summary>${field('Reference', html`<input name="reference" maxlength="40" value="${escape(reference)}" placeholder="e.g. confirmation code">`)}</details>
   </form>`);
 }
 
@@ -687,7 +696,7 @@ function showError(form, message) {
 }
 
 function amountToCents(amount) {
-  return /^\d+(?:\.\d{1,2})?$/.test(amount) ? Math.round(Number(amount) * 100) : 0;
+  return /^\d+(?:\.\d{0,2})?$/.test(amount) ? Math.round(Number(amount) * 100) : 0;
 }
 
 function kenyanMobile(value) {
@@ -980,6 +989,15 @@ async function copyReminder() {
 
 const clickActions = {
   new: () => showNew(),
+  'pick-payment': () => {
+    if (!apiReady) return;
+    const open = sortedEntries().filter((entry) => outstanding(entry) > 0);
+    showDialog(t('Who is paying?'), open.length ? html`<div class="search-results">${open.map((entry) => entryRow(entry).replace('data-action="detail"', 'data-action="pay-entry"')).join('')}</div>` : empty('Nothing open yet.'));
+  },
+  'pay-entry': (button) => {
+    activeEntry = entries.find((entry) => String(entry.id) === button.dataset.entry);
+    if (activeEntry) showPayment();
+  },
   'find-entry': () => {
     if (!apiReady) return;
     const { page, filter } = route();
@@ -1689,6 +1707,13 @@ dialog.addEventListener('click', (event) => {
 });
 
 dialog.addEventListener('keydown', (event) => {
+  if (!event.ctrlKey && !event.metaKey && !event.altKey && !event.target.matches('input, textarea')) {
+    const key = event.key === 'Backspace' ? 'del' : event.key;
+    if (/^(?:[0-9.]|del)$/.test(key)) {
+      // The pad has no decimal key, so cents are typed on a keyboard.
+      if (dialog.querySelector('[data-form="payment"] .numpad')) { event.preventDefault(); pressKey({ dataset: { key } }); return; }
+    }
+  }
   const picker = event.target.closest('.date-picker[open]');
   if (!picker) return;
   if (event.key === 'Escape') {
@@ -2020,7 +2045,7 @@ if (pwaEnabled && navigator.onLine && !byId('settings-view') && launchUrl.search
       if (event.key === 'ArrowDown') { event.preventDefault(); highlight(active + 1); }
       else if (event.key === 'ArrowUp') { event.preventDefault(); highlight(active - 1); }
       else if (event.key === 'Enter' && active >= 0) { event.preventDefault(); pick(list.children[active].textContent); }
-      else if (event.key === 'Escape') { event.stopPropagation(); hide(); }
+      else if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); hide(); }
     });
     list.addEventListener('mousedown', (event) => event.preventDefault());
     list.addEventListener('click', (event) => { const item = event.target.closest('.dd-option'); if (item) pick(item.textContent); });
@@ -2033,6 +2058,6 @@ if (pwaEnabled && navigator.onLine && !byId('settings-view') && launchUrl.search
   enhance(document);
   new MutationObserver((records) => records.forEach((record) => record.addedNodes.forEach((node) => { if (node.nodeType === 1) enhance(node.matches?.('select, input[list]') ? node.parentNode : node); }))).observe(document.body, { childList: true, subtree: true });
   document.addEventListener('pointerdown', (event) => { if (current && !current.root.contains(event.target)) closeMenu(); });
-  document.addEventListener('scroll', (event) => { if (current && !current.list.contains(event.target)) closeMenu(); }, true);
+  document.addEventListener('scroll', (event) => { if (current && event.target.contains(current.root)) closeMenu(); }, true);
   document.addEventListener('close', (event) => { if (event.target.tagName === 'DIALOG') closeMenu(); }, true);
 })();
