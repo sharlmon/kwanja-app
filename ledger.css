@@ -972,3 +972,11 @@ dialog.plus-menu .quick-add button:is(:hover, :focus-visible) { box-shadow: inse
 .facts em { min-width: 3.6em; color: var(--muted); font-size: .76rem; font-style: normal; font-weight: 700; text-align: right; }
 .facts em.good { color: #00714f; }
 .facts em.bad { color: var(--minus); }
+
+.install-card { position: fixed; z-index: 9; left: 50%; translate: -50% 0; bottom: calc(96px + env(safe-area-inset-bottom)); width: min(calc(100% - 24px), 400px); display: flex; gap: 12px; padding: 16px; border: 1px solid var(--line); border-radius: 22px; background: var(--white); color: var(--ink); box-shadow: 0 16px 40px rgba(17, 26, 51, .18); }
+.install-card[hidden] { display: none; }
+.install-card img { border-radius: 12px; }
+.install-card div { flex: 1; }
+.install-card p { margin: 4px 0 12px; font-size: .88rem; color: var(--muted); }
+.install-card .pill { min-height: 44px; padding-inline: 20px; border: 0; border-radius: 99px; background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+.install-close { align-self: flex-start; width: 44px; height: 44px; margin: -10px -10px 0 0; border: 0; background: none; color: var(--muted); font-size: 1.6rem; line-height: 1; }

@@ -2723,6 +2723,7 @@ const clickActions = {
   export: showExport,
   import: () => showImport(),
   'install-app': installApp,
+  'install-later': closeInstallCard,
   walkthrough: () => showWalkthrough(),
   'walkthrough-next': (button) => showWalkthrough(Number(button.closest('.walkthrough').dataset.walkthroughStep) + 1),
   'walkthrough-back': (button) => showWalkthrough(Number(button.closest('.walkthrough').dataset.walkthroughStep) - 1),
@@ -2778,7 +2779,31 @@ const submitActions = {
 let installPrompt;
 const standalone = window.matchMedia('(display-mode: standalone)');
 
+// A reminder to install, from the second day of use. Closing it waits two weeks; after three times it stops.
+const installKey = 'kwanja-install';
+const readInstall = () => { try { return JSON.parse(readSetting(installKey)) || {}; } catch { return {}; } };
+
+function offerInstall() {
+  if (!pwaEnabled || standalone.matches || navigator.standalone === true) return;
+  const state = readInstall();
+  const day = new Date().toDateString();
+  if (state.day !== day) Object.assign(state, { day, days: (state.days || 0) + 1 });
+  keepSetting(installKey, JSON.stringify(state));
+  if (state.days < 2 || (state.closed || 0) >= 3 || Date.now() - (state.at || 0) < 14 * 864e5) return;
+  const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.userAgent.includes('Macintosh') && navigator.maxTouchPoints > 1);
+  byId('install-hint').textContent = apple ? 'In Safari, tap Share, then Add to Home Screen.' : 'Open it like any other app.';
+  byId('install-card').querySelector('[data-action="install-app"]').textContent = installPrompt && !apple ? 'Install' : 'Show me how';
+  byId('install-card').hidden = false;
+}
+
+function closeInstallCard() {
+  const state = readInstall();
+  keepSetting(installKey, JSON.stringify({ ...state, closed: (state.closed || 0) + 1, at: Date.now() }));
+  byId('install-card').hidden = true;
+}
+
 function showInstallButtons(installed = false) {
+  if (installed) byId('install-card').hidden = true;
   document.querySelectorAll('[data-action="install-app"]').forEach((button) => {
     button.hidden = !pwaEnabled || installed || standalone.matches || navigator.standalone === true;
   });
@@ -3132,6 +3157,7 @@ async function afterSignIn() {
     keepSetting('kwanja-signed-in', '1');
     hideWelcome();
     await loadApiLedger();
+    offerInstall();
   } catch (error) {
     if (!hasSession()) return;
     hideWelcome();
