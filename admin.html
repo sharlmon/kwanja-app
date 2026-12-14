@@ -4,47 +4,111 @@
   <meta charset="utf-8">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'; connect-src 'self' https://api.kwanja.co.ke">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#271846">
   <meta name="robots" content="noindex,nofollow">
   <meta name="referrer" content="no-referrer">
-  <title>Kwanja · Admin</title>
-  <link rel="stylesheet" href="admin.1da6a21dd4e118c0.css">
+  <title>Kwanja · Owner dashboard</title>
+  <link rel="stylesheet" href="admin.1be35c7425fc9aa2.css">
   <script defer src="config.319fb3339b584c6a.js"></script>
-  <script defer src="admin.4b4eac4f09a177f8.js"></script>
+  <script defer src="admin.1bdef22b740e2017.js"></script>
 </head>
 <body>
-  <div id="gate" class="card">
-    <h1>Kwanja admin</h1>
-    <p>Confirm your sign-in by email for 30 minutes of admin access.</p>
-    <button class="btn main" id="send" disabled>Email me a code</button>
-    <form hidden>
-      <label for="code">Six-digit email code</label>
-      <input id="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required>
-      <button class="btn main">Open dashboard</button>
-    </form>
-    <p role="status" id="message">Checking access…</p>
-    <a class="btn main" id="signin" href="./#login" hidden>Log in to Kwanja</a>
+  <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" class="symbols" aria-hidden="true">
+    <symbol id="storefront" viewBox="0 0 220 136">
+      <circle cx="158" cy="72" r="52" fill="#ffcd74"/>
+      <path fill="#8865d5" d="M0 136Q49 68 99 91T220 68V136Z"/>
+      <path fill="#503391" d="M13 136Q53 89 126 112T220 94V136Z"/>
+      <path fill="#312058" d="M45 136Q110 110 220 124V136Z"/>
+      <g fill="#ffedbe">
+        <path d="M68 21q1 8 7 9-6 1-7 9-1-8-7-9 6-1 7-9M190 8q1 6 6 7-5 1-6 7-1-6-6-7 5-1 6-7M43 54q1 6 6 7-5 1-6 7-1-6-6-7 5-1 6-7"/>
+        <circle cx="99" cy="13" r="2"/><circle cx="26" cy="83" r="2"/><circle cx="213" cy="44" r="2"/>
+      </g>
+      <path fill="#bf95ff" d="M89 68h93v59H89z"/>
+      <path fill="#f1ddff" d="M79 68h87v59H79z"/>
+      <path fill="#37225d" d="M87 84h43v28H87zM137 84h21v43h-21z"/>
+      <path fill="#8263cf" d="M90 87h37v22H90zM140 87h15v19h-15z"/>
+      <path fill="#c5afff" d="m90 107 20-20h7l-22 22h-5zm10 2 22-22h3l-22 22z"/>
+      <path stroke="#37225d" stroke-width="3" d="M108 86v25M85 112h47"/>
+      <circle cx="142" cy="114" r="1.6" fill="#ffcd74"/>
+      <path fill="#d54946" d="m154 42 15 22v4q9 14 19 0v-4l-15-22z"/>
+      <path fill="#ff7856" d="M87 42h86l-8 22H72z"/>
+      <path fill="#fff1d4" d="M104 42h17l-7 22H91zm34 0h17l-4 22h-19z"/>
+      <path fill="#ed5947" d="M72 64h97v4a9.7 9.7 0 0 1-19.4 0h-19.4a9.7 9.7 0 0 1-19.4 0H91.4A9.7 9.7 0 0 1 72 68Z"/>
+      <path fill="#ffe3b7" d="M91.4 64h19.4v4a9.7 9.7 0 0 1-19.4 0zm38.8 0h19.4v4a9.7 9.7 0 0 1-19.4 0z"/>
+      <path fill="#ff7856" d="M62 129h11l2-14H60z"/>
+      <path fill="#79d5ac" d="M67 115q-15-3-14-16 12 2 14 16-7-20 2-24 6 8-2 24 2-13 12-13-1 11-12 13"/>
+      <path stroke="#cbb0ff" stroke-width="4" stroke-linecap="round" d="M78 128h106"/>
+    </symbol>
+    <symbol id="overview-icon" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></symbol>
+    <symbol id="shops-icon" viewBox="0 0 24 24"><path d="M4 11v10h16V11M3 8l2-5h14l2 5v1a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0V8ZM9 21v-5h6v5"/></symbol>
+    <symbol id="health-icon" viewBox="0 0 24 24"><path d="M2 12h5l3-9 4 18 3-9h5"/></symbol>
+    <symbol id="audit-icon" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6m3-4v5l3 2"/></symbol>
+    <symbol id="lock-icon" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 1 1 10 0v3m-5 5v2"/></symbol>
+    <symbol id="refresh-icon" viewBox="0 0 24 24"><path d="M21 10a9 9 0 1 0-1 7M21 4v6h-6"/></symbol>
+    <symbol id="search-icon" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></symbol>
+  </svg>
+
+  <div id="gate">
+    <div class="scene">
+      <img src="logo.svg" alt="Kwanja">
+      <svg aria-hidden="true"><use href="#storefront"/></svg>
+    </div>
+    <div class="access">
+      <h1>Owner dashboard</h1>
+      <p>Use a code sent to your admin email to unlock the dashboard for up to 30 minutes.</p>
+      <form hidden>
+        <label for="code">Six-digit email code</label>
+        <input id="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required>
+        <button class="btn main">Open dashboard</button>
+      </form>
+      <button class="btn main" id="send" disabled>Email me a code</button>
+      <a class="btn main" id="signin" href="./#login" hidden>Log in to Kwanja</a>
+      <button class="btn" id="retry" hidden>Try again</button>
+      <p role="status" id="message">Checking access…</p>
+    </div>
   </div>
-  <div id="shade"></div>
-  <nav aria-label="Admin" id="menu" hidden>
-    <img src="logo.svg" alt="Kwanja">
-    <small>Admin</small>
-    <a href="#overview">Overview</a>
-    <a href="#shops">Shops</a>
-    <a href="#health">Health <b hidden></b></a>
-    <a href="#audit">Audit</a>
-    <a class="back" id="back" href="./">Back to Kwanja</a>
-  </nav>
+
   <main hidden>
     <header>
-      <button class="btn" id="burger" aria-label="Menu" aria-controls="menu" aria-expanded="false"><span></span><i hidden></i></button>
-      <h1></h1>
-      <input type="search" aria-label="Find a shop" placeholder="Find by shop or email" autocomplete="off" hidden>
-      <button class="btn" id="refresh" hidden>Refresh</button>
-      <button class="btn" id="lock" aria-label="Lock admin">Lock<span class="wide"> admin</span></button>
+      <div class="wrap">
+        <button id="burger" aria-label="Menu" aria-haspopup="dialog" aria-controls="menu" aria-expanded="false">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h12"/></svg>
+        </button>
+        <img src="logo.svg" alt="Kwanja">
+        <nav aria-label="Admin" id="tabs">
+          <a href="#overview"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#overview-icon"/></svg>Overview</a>
+          <a href="#shops"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#shops-icon"/></svg>Shops</a>
+          <a href="#health"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#health-icon"/></svg>Health <b hidden></b></a>
+          <a href="#audit"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#audit-icon"/></svg>Audit</a>
+        </nav>
+        <button id="lock" aria-label="Lock admin"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#lock-icon"/></svg>Lock</button>
+      </div>
     </header>
-    <p id="result" role="status" hidden></p>
-    <div id="content" aria-live="polite"></div>
+    <div class="wrap">
+      <div class="title">
+        <h1 tabindex="-1"></h1>
+        <button id="refresh" aria-label="Refresh" title="Refresh now">
+          <span></span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#refresh-icon"/></svg>
+        </button>
+      </div>
+      <p role="status" id="result"></p>
+      <label class="search" hidden>
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><use href="#search-icon"/></svg>
+        <input type="search" aria-label="Find a shop" placeholder="Search shops or owner emails" autocomplete="off">
+      </label>
+      <div id="content"></div>
+    </div>
   </main>
-  <dialog aria-labelledby="action-title"></dialog>
+
+  <dialog id="menu" aria-labelledby="menu-title">
+    <div class="sheet-head">
+      <h2 id="menu-title">Owner menu</h2>
+      <button class="close" aria-label="Close">×</button>
+    </div>
+    <nav aria-label="Owner menu">
+      <a id="back" href="./">Back to Kwanja <span aria-hidden="true">↗</span></a>
+    </nav>
+  </dialog>
+  <dialog id="detail" aria-labelledby="action-title"></dialog>
 </body>
 </html>
