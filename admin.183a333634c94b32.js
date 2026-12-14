@@ -133,7 +133,12 @@ async function api(path, body) {
   if (res.status === 409 && (await res.json()).detail === 'mpesa_code_used') {
     throw new Error('duplicate');
   }
-  if (!res.ok) throw new Error(String(res.status));
+  if (!res.ok) {
+    const error = new Error(String(res.status));
+    // The server says how long to wait; its wording is safe to show.
+    if (res.status === 429) error.wait = (await res.json().catch(() => null))?.detail;
+    throw error;
+  }
   if (res.status !== 204) return res.json();
 }
 
@@ -142,7 +147,7 @@ function fail(error) {
   if (denied || expires) clearData();
   if (denied) { send.hidden = true; $('#signin').hidden = false; }
   $('#message').textContent = denied ? 'Log in to Kwanja with your admin email, then open this page again.'
-    : error.message === '429' ? 'Too many attempts. Wait before trying again.'
+    : error.message === '429' ? error.wait || 'Too many attempts. Wait a minute and try again.'
     : error.message === '400' ? 'Incorrect or expired code. Try again or request a new code.'
     : 'Could not reach the dashboard. Check your connection and try again.';
 }
@@ -166,7 +171,11 @@ async function challenge(verify) {
       $('#message').textContent = 'Check your inbox. The code works once for 10 minutes.';
     }
   } catch (error) {
-    if (generation === id) fail(error);
+    if (generation === id) {
+      // A code sent earlier may still be in the inbox: keep somewhere to type it.
+      if (!verify && error.message === '429') form.hidden = false;
+      fail(error);
+    }
   } finally {
     if (generation === id) send.disabled = false;
     submit.disabled = false;
