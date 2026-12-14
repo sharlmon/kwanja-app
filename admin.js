@@ -286,7 +286,7 @@ function openList(title, shops, empty, explanation) {
 
 function openShop(s, success = '', back = null) {
   const facts = el('dl', '');
-  const lines = [['Paid through', s.paid_until ? date(s.paid_until) : 'Not recorded'], ['Joined', date(s.joined)],
+  const lines = [['Paid through', s.paid_until ? date(s.paid_until) : 'Not recorded'], ['Joined', s.joined ? (s.joined_exact ? '' : 'On or before ')+date(s.joined) : 'Not recorded'],
     ['Last record', s.last_record ? date(s.last_record) : 'None yet'],
     ...Object.entries(kinds).map(([key,label]) => [label, s.counts[key] || 0]), ['Receipts', s.receipts]];
   for (const [label,value] of lines) facts.append(el('dt','',label), el('dd','',value));
@@ -379,7 +379,7 @@ function overview(d) {
     tile('Expired plans', d.expired, 'They can still use Kwanja', some('Expired plans', s => s.plan === 'expired', 'No plan has expired.'))),
     el('div','two',
       attention(d),
-      card('New shops each week', chart, note('Tap a week to see who joined. '+(d.missing_dates ? d.missing_dates+' older shops have no join date.' : '')))),
+      card('New shops each week', chart, note('Tap a week to see who joined. '+(d.missing_dates ? d.missing_dates+' shops have nothing on record to date them.' : 'Older shops are placed by their first record.')))),
     card('What shops use', el('ul','picks', ...Object.entries(kinds).map(([key, name]) =>
       el('li','', button('pick', [el('span','who', el('b','',name), el('small','',d.usage[key]+' '+(d.usage[key] === 1 ? 'shop' : 'shops')+' in the last 30 days')), el('span','chev','›')],
         () => openList(name, shopList.filter(s => s.counts[key]), 'No shop has used this yet.', 'Every shop that has ever recorded one.')))))));
@@ -465,11 +465,38 @@ async function show(message = '') {
     const [data, list] = await Promise.all([api(key), key === 'overview' || key === 'shops' ? api('shops') : null]);
     if (generation !== id || Date.now() >= expires) return;
     if (list) shopList = list;
-    content.replaceChildren();
-    ({overview, shops, health, audit})[key](data);
-    content.append(el('p','updated','Live data · updated '+new Date().toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',timeZone:'Africa/Nairobi'})));
+    draw(key, data);
   } catch (error) { if (id === generation) fail(error); }
 }
+
+const clock = () => new Date().toLocaleTimeString('en-GB',{timeZone:'Africa/Nairobi'});
+
+function draw(key, data) {
+  content.replaceChildren();
+  ({overview, shops, health, audit})[key](data);
+  content.append(el('p','updated','Updates every minute · last '+clock()));
+}
+
+// Fresh figures every minute, without moving the page or losing a search. Waits while a pop-up is open.
+async function refresh() {
+  const stamp = $('.updated');
+  if (!expires || document.hidden || modal.open || !stamp) return;
+  const id = generation;
+  const key = Object.hasOwn(pages,location.hash.slice(1)) ? location.hash.slice(1) : 'overview';
+  try {
+    const [data, list] = await Promise.all([api(key), key === 'overview' || key === 'shops' ? api('shops') : null]);
+    if (generation !== id || Date.now() >= expires || modal.open) return;
+    const top = window.scrollY;
+    if (list) shopList = list;
+    draw(key, data);
+    window.scrollTo(0, top);
+  } catch (error) {
+    if (generation !== id) return;
+    if (error.message === '404') fail(error);
+    else stamp.textContent = 'Could not update. Figures may be old.';
+  }
+}
+setInterval(refresh, 60000);
 
 async function start() {
   clearData();
