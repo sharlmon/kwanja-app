@@ -1675,15 +1675,25 @@ function drawSlip(canvas) {
       context.fillStyle = ink;
       context.fillRect(0, 0, width, band);
       context.save();
-      context.beginPath();
-      context.arc(width / 2, 92, 48, 0, Math.PI * 2);
-      context.fillStyle = shopLogo ? '#ffffff' : '#ff6a26';
-      context.fill();
-      context.clip();
       if (shopLogo) {
-        const scale = Math.min(86 / shopLogo.width, 86 / shopLogo.height);
-        context.drawImage(shopLogo, width / 2 - shopLogo.width * scale / 2, 92 - shopLogo.height * scale / 2, shopLogo.width * scale, shopLogo.height * scale);
+        // Never cropped: the tile is as wide as the logo needs, so square, wide and tall ones all fit whole.
+        const scale = Math.min(240 / shopLogo.width, 92 / shopLogo.height);
+        const logoWidth = shopLogo.width * scale;
+        const logoHeight = shopLogo.height * scale;
+        const tile = Math.max(108, logoWidth + 16);
+        context.beginPath();
+        context.roundRect(width / 2 - tile / 2, 36, tile, 108, 24);
+        context.fillStyle = '#ffffff';
+        context.fill();
+        context.beginPath();
+        context.roundRect(width / 2 - logoWidth / 2, 90 - logoHeight / 2, logoWidth, logoHeight, 16);
+        context.clip();
+        context.drawImage(shopLogo, width / 2 - logoWidth / 2, 90 - logoHeight / 2, logoWidth, logoHeight);
       } else {
+        context.beginPath();
+        context.arc(width / 2, 92, 48, 0, Math.PI * 2);
+        context.fillStyle = '#ff6a26';
+        context.fill();
         context.fillStyle = '#16171c';
         context.textAlign = 'center';
         font(40, 700);
@@ -1996,8 +2006,10 @@ async function loadProfile() {
 }
 
 function paintLogo(form) {
-  form.querySelector('.logo-preview').innerHTML = form.dataset.logo
-    ? html`<img src="${escape(form.dataset.logo)}" alt="Your logo"><button class="link" type="button" data-action="logo-remove">Remove logo</button>` : '';
+  const logo = form.dataset.logo;
+  form.querySelector('.logo-preview').innerHTML = logo ? html`<img src="${escape(logo)}" alt="Your logo">` : icon('plus');
+  form.querySelector('.logo-copy b').textContent = logo ? 'Change logo' : 'Add your logo';
+  form.querySelector('[data-action="logo-remove"]').hidden = !logo;
 }
 
 // A logo is shrunk in the browser until it is small enough to keep with the record.
@@ -2022,8 +2034,8 @@ function showBusiness(goBack) {
   const input = (name, label, extra) => textInput(name, label, shop[name] || '', extra);
   showDialog('Business profile', html`<form class="form record" data-form="profile">
     <p class="help">${profileReady ? 'Shown on every receipt. Leave a box empty to leave it off.' : 'Shown on every receipt. Saved on this phone only for now.'}</p>
-    <div class="logo-preview"></div>
-    <label class="field"><span>Logo (optional)</span><input type="file" id="shop-logo" accept="image/png,image/jpeg,image/webp"></label>
+    <div class="logo-field"><label class="logo-pick"><input type="file" id="shop-logo" class="sr-only" accept="image/png,image/jpeg,image/webp"><span class="logo-preview"></span><span class="logo-copy"><b></b><small>Optional. Shown on your receipts and invoices.</small></span></label>
+      <button class="link" type="button" data-action="logo-remove" hidden>Remove logo</button></div>
     ${textInput('name', 'Business name', businessName, 'maxlength="100" required')}
     ${input('tagline', 'What you do', 'maxlength="80" placeholder="Phones, laptops, repairs"')}
     ${input('location', 'Location', 'maxlength="120" placeholder="Building, street, town"')}
