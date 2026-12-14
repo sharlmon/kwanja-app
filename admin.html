@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en-KE">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; form-action 'none'; connect-src 'self' https://api.kwanja.co.ke">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title>Kwanja · Admin</title>
+  <link rel="stylesheet" href="admin.1da6a21dd4e118c0.css">
+  <script defer src="config.319fb3339b584c6a.js"></script>
+  <script defer src="admin.975e0c1e7a1a7b3a.js"></script>
+</head>
+<body>
+  <div id="gate" class="card">
+    <h1>Kwanja admin</h1>
+    <p>Confirm your sign-in by email for 30 minutes of admin access.</p>
+    <button class="btn main" id="send" disabled>Email me a code</button>
+    <form hidden>
+      <label for="code">Six-digit email code</label>
+      <input id="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required>
+      <button class="btn main">Open dashboard</button>
+    </form>
+    <p role="status" id="message">Checking access…</p>
+    <a class="btn main" id="signin" href="./#login" hidden>Log in to Kwanja</a>
+  </div>
+  <div id="shade"></div>
+  <nav aria-label="Admin" id="menu" hidden>
+    <img src="logo.svg" alt="Kwanja">
+    <small>Admin</small>
+    <a href="#overview">Overview</a>
+    <a href="#shops">Shops</a>
+    <a href="#health">Health <b hidden></b></a>
+    <a href="#audit">Audit</a>
+    <a class="back" id="back" href="./">Back to Kwanja</a>
+  </nav>
+  <main hidden>
+    <header>
+      <button class="btn" id="burger" aria-label="Menu" aria-controls="menu" aria-expanded="false"><span></span><i hidden></i></button>
+      <h1></h1>
+      <input type="search" aria-label="Find a shop" placeholder="Find by shop or email" autocomplete="off" hidden>
+      <button class="btn" id="refresh" hidden>Refresh</button>
+      <button class="btn" id="lock" aria-label="Lock admin">Lock<span class="wide"> admin</span></button>
+    </header>
+    <p id="result" role="status" hidden></p>
+    <div id="content" aria-live="polite"></div>
+  </main>
+  <dialog aria-labelledby="action-title"></dialog>
+</body>
+</html>

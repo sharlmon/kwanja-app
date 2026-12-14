@@ -143,6 +143,14 @@ let clerk = null;
 let authMode = apiMode ? 'pending' : 'offline';
 // Kwanja's own sign-in (the server's /api/auth). Clerk's code goes once every shop has moved.
 let ownUser = null;
+let isAdmin = false;
+
+// Kwanja's own administrators get a way into the dashboard. The server decides who they are.
+async function checkAdmin() {
+  isAdmin = false;
+  if (authMode !== 'own') return;
+  try { isAdmin = (await fetch(`${apiBase}/api/admin/session`, { credentials: 'include', cache: 'no-store' })).ok; } catch { /* Offline: no admin entry. */ }
+}
 const realAccount = () => authMode === 'clerk' || authMode === 'own';
 const hasSession = () => (authMode === 'own' ? !!ownUser : authMode === 'clerk' && !!clerk?.session);
 const signedInId = () => (authMode === 'own' ? ownUser?.email : clerk?.user?.id);
@@ -1325,6 +1333,7 @@ function showShopMenu() {
       emailReady && item('send', 'Email reports', '#notifications'),
     ])}
     ${group('Account and tools', [
+      isAdmin && item('lock', 'Admin dashboard', 'admin'),
       item('wallet', 'Business profile', 'business'),
       realAccount() && item('lock', 'Account and security', 'account-security'),
       canImport && item('download', 'Import records', 'import'),
@@ -2653,6 +2662,7 @@ const clickActions = {
   'entry-receipt': () => { const entry = activeEntry; showSlip(slipFromEntry(entry), () => showDetail(entry)); },
   'slip-back': () => slipReturn(),
   business: () => showBusiness(null),
+  admin: () => location.assign('admin.html'),
   'slip-business': () => { const [data, goBack] = [slip, slipReturn]; showBusiness(() => showSlip(data, goBack)); },
   'logo-remove': () => { const form = dialogContent.querySelector('[data-form="profile"]'); form.dataset.logo = ''; form.dataset.dirty = 'true'; paintLogo(form); },
   'sale-receipt': () => showSlip(lastSale, () => dialog.close(), true),
@@ -2827,6 +2837,18 @@ shopPreview.querySelector('.phone-dock').addEventListener('click', (event) => {
 
 const publicHashes = new Set(['#home', '#welcome', '#repair-demo', '#how-it-works', '#features', '#about', '#questions']);
 const oauthCallback = new URLSearchParams(location.search).has('clerk_oauth');
+// Only the emailed link supplies this ticket. Strip it before drawing the sign-in screen.
+let supportTicket = null;
+function takeResetLink() {
+  const link = /^#reset\/([A-Za-z0-9_-]{32})$/.exec(location.hash);
+  if (link) {
+    supportTicket = link[1];
+    history.replaceState(null, '', '#recover');
+  } else if (location.hash !== '#recover') {
+    supportTicket = null;
+  }
+}
+takeResetLink();
 let authIntent = 'signup';
 let loginMethod = 'password';
 let challenge = null;
@@ -2872,7 +2894,7 @@ function hideWelcome() {
   welcome.hidden = true;
   window.scrollTo(0, 0);
   document.body.classList.remove('is-welcome');
-  if (!location.hash || publicHashes.has(location.hash) || ['#login', '#signup'].includes(location.hash)) {
+  if (!location.hash || publicHashes.has(location.hash) || ['#login', '#signup', '#recover'].includes(location.hash)) {
     history.replaceState(null, '', '#overview');
   }
 }
@@ -2922,6 +2944,11 @@ function updateEmailScreen(copyOnly = false) {
   const form = welcome.querySelector('[data-form="email"]');
   const submit = form.querySelector('[type="submit"]');
   submit.textContent = t(passwordLogin ? 'Log in' : 'Send code');
+  if (authIntent === 'reset') {
+    byId('auth-heading').textContent = 'Reset your password';
+    byId('auth-description').textContent = 'Enter the email address that received your reset link. You’ll use the code in that email next.';
+    submit.textContent = 'Continue';
+  }
   byId('password-options').querySelector('[data-action="switch-login-method"]').textContent = t(passwordLogin ? 'Use an email code' : 'Use a password');
   if (copyOnly) return;
   submit.disabled = ['pending', 'unavailable'].includes(authMode) || (apiMode && !navigator.onLine);
@@ -2943,6 +2970,17 @@ function updateEmailScreen(copyOnly = false) {
 
 function publicRoute(focus = true) {
   const hash = location.hash;
+  if (hash === '#recover' && authMode === 'own' && !hasSession()) {
+    if (!supportTicket) {
+      history.replaceState(null, '', '#login');
+      publicRoute(focus);
+      return stepError('email', 'Reopen the reset link in your email or choose Forgot password.');
+    }
+    authIntent = 'reset';
+    challenge = null;
+    updateEmailScreen();
+    return openWelcome('email', focus);
+  }
   if (hash === '#signup' || hash === '#login') {
     if (hasSession()) return afterSignIn();
     authIntent = hash === '#login' ? 'login' : 'signup';
@@ -3070,6 +3108,10 @@ async function bootApi() {
   }
   if (oauthCallback) return completeOAuth();
   if (!hasSession()) keepSetting('kwanja-signed-in', '');
+  if (hasSession() && supportTicket) {
+    supportTicket = null;
+    notify('You’re signed in. Open the reset email in a signed-out browser.');
+  }
   if (hasSession() && !publicHashes.has(location.hash)) return afterSignIn();
   if (readSetting('kwanja-expired')) { keepSetting('kwanja-expired', ''); notify('Your session has ended. Log in again.'); }
   return publicRoute(false);
@@ -3079,7 +3121,14 @@ async function afterSignIn() {
   const status = byId('connection-status');
   try {
     const me = await (await api('/me')).json();
-    if (!me.business) { openWelcome('business'); return; }
+    const admin = checkAdmin();
+    if (!me.business) {
+      // An admin account without a shop has nothing to set up: go straight to the dashboard.
+      await admin;
+      if (isAdmin) { location.replace('admin.html'); return; }
+      openWelcome('business');
+      return;
+    }
     keepSetting('kwanja-signed-in', '1');
     hideWelcome();
     await loadApiLedger();
@@ -3488,7 +3537,9 @@ welcome.addEventListener('submit', async (event) => {
       const stillOnForm = () => screen === location.hash && method === loginMethod && !form.closest('[data-step]').hidden;
       form.elements.password.value = '';
       if (authMode === 'own') {
-        if (authIntent === 'login') {
+        if (authIntent === 'reset') {
+          showCodeStep(email, { purpose: 'reset', ticket: supportTicket });
+        } else if (authIntent === 'login') {
           ownUser = await authPost('/login', { email, password: values.password });
           await afterSignIn();
         } else {
@@ -3506,6 +3557,7 @@ welcome.addEventListener('submit', async (event) => {
       else if (authMode === 'own') {
         const path = challenge?.purpose === 'reset' ? '/reset' : '/signup';
         ownUser = await authPost(path, { email: pendingEmail, ticket: challenge?.ticket, code: values.code, password: values.password });
+        supportTicket = null;
         byId('new-password').value = '';
         await afterSignIn();
       } else await finishDemo();
@@ -3745,6 +3797,7 @@ window.addEventListener('scroll', () => {
 }, { passive: true });
 
 window.addEventListener('hashchange', () => {
+  takeResetLink();
   document.documentElement.classList.remove('dock-away');
   // Leaving the close-day screen forgets the chosen day, so it opens on today next time.
   if (!location.hash.startsWith('#closing')) closingDay = '';
