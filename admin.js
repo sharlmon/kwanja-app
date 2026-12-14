@@ -24,6 +24,20 @@ const home = location.pathname.startsWith('/api/') ? 'https://kwanja.co.ke/' : '
 $('#back').href = home;
 $('#signin').href = home+'#login';
 
+// Ends the whole Kwanja session, not just the dashboard, so another account can log in.
+for (const out of document.querySelectorAll('.signout')) out.onclick = async () => {
+  out.disabled = true;
+  try {
+    const res = await fetch(apiBase+'/api/auth/logout', {method:'POST', credentials:'include'});
+    if (!res.ok) throw new Error();
+    try { localStorage.removeItem('kwanja-signed-in'); } catch { /* private browsing */ }
+    location.assign(home+'#login');
+  } catch {
+    out.disabled = false;
+    out.textContent = 'Could not log out. Try again';
+  }
+};
+
 
 function el(tag, cls, ...children) {
   const node = document.createElement(tag);

@@ -364,3 +364,6 @@ input[name=mpesa_code] { text-transform: uppercase; letter-spacing: .08em; }
   *, *::before, *::after { transition: none !important; animation: none !important; }
   :is(button:enabled, a):active { transform: none; }
 }
+
+#menu .signout { width: 100%; margin-top: 12px; color: #94203a; }
+#gate .signout { margin-top: 10px; }
