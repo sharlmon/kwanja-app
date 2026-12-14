@@ -2835,7 +2835,7 @@ shopPreview.querySelector('.phone-dock').addEventListener('click', (event) => {
   });
 });
 
-const publicHashes = new Set(['#home', '#welcome', '#repair-demo', '#how-it-works', '#features', '#about', '#questions']);
+const publicHashes = new Set(['#home', '#welcome', '#repair-demo', '#how-it-works', '#features', '#about', '#pricing', '#questions']);
 const oauthCallback = new URLSearchParams(location.search).has('clerk_oauth');
 // Only the emailed link supplies this ticket. Strip it before drawing the sign-in screen.
 let supportTicket = null;

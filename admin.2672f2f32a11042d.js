@@ -324,8 +324,8 @@ function confirmAction(shop, key, returnToShop) {
 
 // Pop-ups. One dialog shows a shop, a list of shops or an explanation, and slides up on a phone.
 const nairobiDay = value => new Date(value).toLocaleDateString('sv-SE', zone);
-const planTag = s => el('span', 'tag '+{current:'good', expired:'bad', unknown:'flat'}[s.plan],
-  {current:'Paid', expired:'Expired', unknown:'No plan date'}[s.plan]);
+const planTag = s => el('span', 'tag '+{current:'good', free:'flat', expired:'bad', unknown:'flat'}[s.plan],
+  {current:'Paid', free:'Free month', expired:'Expired', unknown:'No plan date'}[s.plan]);
 const recordsOf = s => Object.values(s.counts).reduce((a,b) => a+b, 0);
 const isActive = s => !!s.last_record && Date.now()+serverOffset-Date.parse(s.last_record) <= 7*86400000;
 
@@ -524,7 +524,7 @@ function overview(d, status) {
   content.append(el('div','split',attention(d),el('div','stack',summary,weekly(d),usage)));
 }
 
-const filters = {all:['All', () => true], active:['Active', isActive], paid:['Paid', s => s.plan === 'current'],
+const filters = {all:['All', () => true], active:['Active', isActive], paid:['Paid', s => s.plan === 'current'], free:['Free month', s => s.plan === 'free'],
   expired:['Expired', s => s.plan === 'expired'], empty:['No records', s => !s.last_record], undated:['No plan date', s => !s.paid_until]};
 
 function shops(data) {

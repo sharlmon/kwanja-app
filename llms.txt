@@ -17,6 +17,10 @@ Website: https://kwanja.co.ke/
 
 Kwanja does not collect or hold money.
 
+## Price
+
+KES 350 a month for everything. The first month is free.
+
 ## Common questions
 ### What is Kwanja?
 Kwanja is a money record for tech and repair shops in Nairobi. It keeps daily sales and expenses, what customers owe you and what you owe suppliers, in Kenyan shillings.
