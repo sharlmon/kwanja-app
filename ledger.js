@@ -14,6 +14,9 @@ const nairobiDate = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'Africa/Nairobi', year: 'numeric', month: '2-digit', day: '2-digit',
 });
 const dateFormat = new Intl.DateTimeFormat('en-KE', { day: 'numeric', month: 'short' });
+const pickerDateFormat = new Intl.DateTimeFormat('en-KE', { day: 'numeric', month: 'short', year: 'numeric' });
+const pickerMonthFormat = new Intl.DateTimeFormat('en-KE', { month: 'long', year: 'numeric' });
+const weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const numberFormat = new Intl.NumberFormat('en-KE');
 const decimalFormat = new Intl.NumberFormat('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const directions = { receivable: 'Owed to you', payable: 'You owe' };
@@ -69,8 +72,11 @@ const startPanel = (art, title, text) => html`<div class="start">
     ${startRow('new', 'out', 'You owe a supplier', 'Parts or a stock bill', ' data-direction="payable"')}
     ${apiMode && workshopLedger ? startRow('import', 'download', 'Import a spreadsheet', 'Bring in your records from a CSV file') : ''}
   </div></div>`;
-const emptyLedger = () => startPanel(icon('ledger'), 'No debts yet', 'Add a customer balance or a supplier bill to track payments here.');
-const emptyContacts = () => startPanel(icon('people'), 'No contacts yet', 'Add a debt to start a contact’s payment history.');
+const artCard = (name, tone, amount) => `<span class="art-card">${avatar(name)}<span class="art-lines"><i></i><i></i></span><b class="${tone}">${amount}</b></span>`;
+const emptyLedger = () => startPanel(artCard('Amina Mwangi', '', '+6,200') + artCard('City Parts', 'minus', '\u2212' + '18,400'),
+  'Your ledger is empty', 'Record who owes you, and who you owe. Reminders and payments come next.');
+const emptyContacts = () => startPanel(`<span class="art-faces">${['Amina Mwangi', 'Metro IT', 'City Parts', 'Brian Otieno'].map((name) => avatar(name)).join('')}</span>`,
+  'No contacts yet', 'Everyone you record a debt with appears here, with their balance and history.');
 
 function sampleRepair() {
   return {
@@ -222,10 +228,6 @@ async function submitToApi(form, path, payload, idempotent = true) {
   const buttons = [...form.querySelectorAll('button:not(:disabled)'), dialog.querySelector('[data-action="close"]')];
   buttons.forEach((button) => { button.disabled = true; });
   form.inert = true;
-  form.setAttribute('aria-busy', 'true');
-  const pending = form.querySelector('button[type="submit"]');
-  const label = pending?.textContent;
-  if (pending) pending.textContent = /preview/.test(path) ? 'Checking…' : 'Saving…';
   try {
     const response = await api(path, { method: 'POST', headers, body: data });
     delete form.dataset.unsure;
@@ -238,8 +240,6 @@ async function submitToApi(form, path, payload, idempotent = true) {
   } finally {
     delete form.dataset.busy;
     form.inert = false;
-    form.removeAttribute('aria-busy');
-    if (pending) pending.textContent = label;
     buttons.forEach((button) => { button.disabled = false; });
   }
 }
@@ -252,7 +252,7 @@ function avatar(name) {
 
 function entryStatus(entry) {
   if (!outstanding(entry)) return { text: t('Settled'), color: 'paid' };
-  if (isOverdue(entry)) return { text: `${plural(Math.round((Date.parse(localDate()) - Date.parse(entry.due)) / 86400000), 'day')} late`, color: 'overdue' };
+  if (isOverdue(entry)) return { text: `${t('Overdue')} · ${displayDate(entry.due)}`, color: 'overdue' };
   if (entry.due) return { text: t('Due {date}', { date: displayDate(entry.due) }), color: '' };
   return { text: t('Open'), color: '' };
 }
@@ -267,7 +267,7 @@ function entryRow(entry, compact = false) {
   const status = entryStatus(entry);
   const what = escape(compact === true ? `${t(directions[entry.direction])} · ${t('added')} ${displayDate(entry.date)}` : entryDescription(entry));
   const who = escape(compact === true ? entryDescription(entry) : entry.contact);
-  return html`<button class="entry-row${signed(entry).length > 15 ? ' long' : ''}${compact === true ? ' compact' : ''}" type="button" data-action="detail" data-direction="${entry.direction}" data-settled="${!outstanding(entry)}" data-entry="${escape(entry.id)}">
+  return html`<button class="entry-row${compact === true ? ' compact' : ''}" type="button" data-action="detail" data-direction="${entry.direction}" data-settled="${!outstanding(entry)}" data-entry="${escape(entry.id)}">
     ${compact === true ? '' : html`<span class="row-face">${avatar(entry.contact)}<span class="row-badge ${entry.direction}" aria-hidden="true">${icon(entry.direction === 'receivable' ? 'in' : 'out')}</span></span>`}
     <span class="row-main"><small>${what}</small><strong>${who}</strong></span>
     <span class="row-side"><strong class="row-amount"><span class="sr-only">${t(directions[entry.direction])}, </span>${signed(entry)}</strong>
@@ -285,26 +285,18 @@ function followUpQueue(receivables, today) {
 }
 
 function renderFollowUp(due, today) {
+  const groups = [
+    ['Overdue', due.filter((entry) => followUpDay(entry) < today)],
+    ['Due today', due.filter((entry) => followUpDay(entry) === today)],
+  ];
   byId('follow-all').hidden = !due.length;
-  byId('follow-all').textContent = due.length > 3 ? `View all ${due.length}` : 'View queue';
-  return due.slice(0, 3).map((entry, index) => {
-    // ISO calendar dates in Nairobi. Pickup and promised dates can differ from the debt due date.
-    const days = Math.round((Date.parse(today) - Date.parse(followUpDay(entry))) / 86400000);
-    const when = entry.promised_on || entry.due
-      ? (days ? plural(days, 'day') + ' late' : 'Due today')
-      : (days ? 'Pickup · ' + plural(days, 'day') + ' ago' : 'Pickup today');
-    const balance = money(outstanding(entry));
-    return html`<div class="follow-item">
-      <button class="follow-record${balance.length > 13 ? ' long' : ''}" type="button" data-action="detail" data-entry="${escape(entry.id)}">
-        <span class="order" aria-hidden="true">${String(index + 1).padStart(2, '0')}</span>
-        <span class="row-main"><strong>${escape(entry.contact)}</strong>
-          <small><b class="${days ? 'late' : ''}">${when}</b> · ${escape(entryDescription(entry))}</small>
-          ${entry.last_follow_up ? html`<small>Last contacted ${displayDate(entry.last_follow_up)}</small>` : ''}</span>
-        <span class="row-amount">${balance}</span>
-      </button>
-      <button class="round" type="button" data-action="remind" data-entry="${escape(entry.id)}" aria-label="Remind ${escape(entry.contact)}">${icon('whatsapp')}</button>
-    </div>`;
-  }).join('') || empty(entries.length ? 'No customers to follow up today.' : 'No balances yet. Use + Sale to record your first sale.');
+  return groups.filter(([, group]) => group.length).map(([title, group]) => html`<div class="follow-group"><h3>${t(title)} <span>${group.length}</span></h3>
+    ${group.slice(0, 4).map((entry) => html`<div class="follow-item"><button class="follow-record" type="button" data-action="detail" data-entry="${escape(entry.id)}">
+      ${avatar(entry.contact)}<span class="row-main"><small>${escape(entryDescription(entry))}</small><strong>${escape(entry.contact)}</strong>
+      ${entry.last_follow_up ? html`<small>${t('Last contacted')} ${displayDate(entry.last_follow_up)}</small>` : ''}</span>
+      <span class="row-amount">${money(outstanding(entry))}</span>
+    </button><button class="round" type="button" data-action="remind" data-entry="${escape(entry.id)}" aria-label="${escape(t('Remind {contact}', { contact: entry.contact }))}">${icon('whatsapp')}</button></div>`).join('')}
+    </div>`).join('') || empty('No customer balances need follow-up today.');
 }
 
 function renderOverview() {
@@ -338,7 +330,7 @@ function renderOverview() {
     : t('Nothing collected yet on {total}', { total: `<b>${money(billed)}</b>` });
   byId('payable-count').textContent = plural(payable.length, 'open bill');
 
-  byId('follow-section').hidden = !entries.length && !financeReady;
+  byId('follow-section').hidden = !entries.length;
   byId('recent-section').hidden = !entries.length;
   byId('legacy-follow-add').hidden = workshopLedger;
   const first = queue[0];
@@ -366,6 +358,7 @@ function renderOverview() {
     return head + entryRow(entry);
   }).join('') || empty('Nothing here yet.');
   byId('quick-remind').href = workshopLedger ? '#ledger/followup' : '#ledger/receivable';
+  byId('shop-name').textContent = businessName || 'Kwanja';
 }
 
 // Today's business. Shown only when the server offers the finance records; all sums come from it.
@@ -376,7 +369,6 @@ let invoicesReady = false;
 let dayPeriod = 'today';
 let dayRange = null;
 let dayItems = [];
-let dayTotals;
 const txnIndex = new Map();
 let dayRequest = 0;
 const methodNames = { mpesa: 'M-Pesa', cash: 'Cash', bank: 'Bank', unknown: 'Method not noted' };
@@ -432,47 +424,29 @@ const dayLists = {
 };
 
 function paintDay(totals) {
-  const part = (list, label, cents) => `<button type="button" data-action="day-list" data-list="${list}"><span>${label}</span><strong class="day-money">${money(cents)}</strong></button>`;
-  byId('day-figures').innerHTML = html`
-    <div class="day-hero">
-      <svg class="contour" aria-hidden="true" viewBox="0 0 240 200" preserveAspectRatio="none">
-        ${Array.from({ length: 24 }, (_, i) => `<path d="M${65 + 6*i} -10 C320 44 ${-25 + i*10} 70 260 ${118 + i*4}"/>`).join('')}
-      </svg>
-      <button type="button" class="hero-main" data-action="day-list" data-list="received">
-        <span class="sr-only">Money received and breakdown</span>
-        <strong class="day-money${formatAmount(totals.received_cents).length > 10 ? ' long' : ''}"><small>KES</small> ${formatAmount(totals.received_cents)}</strong>
-      </button>
-      <div class="hero-pair${[totals.spent_cents, totals.sales_cents].some(value => money(value).length > 13) ? ' stacked' : ''}">${part('sales', 'Sales', totals.sales_cents)}${part('spent', 'Spent', totals.spent_cents)}</div>
-    </div>`;
-}
-
-function breakdown(totals) {
   const split = (by) => Object.entries(methodNames).filter(([key]) => key !== 'unknown' || by[key]).map(([key, name]) => `<span>${name} <b class="day-money">${formatAmount(by[key])}</b></span>`).join('');
   const extras = [['Refunded', totals.refunded_cents], ['Owner took', totals.withdrawn_cents], ['New balances owed', totals.new_credit_cents], ['Old debts collected', totals.recovered_cents]].filter(([, cents]) => cents);
+  const recent = groupRows(dayItems.filter((item) => !item.correction && !item.reversed)).slice(0, 3);
   const closeOn = periodRange()[1];
   const closeText = closeOn === localDate() ? 'Review today’s cash and sales.' : closeOn === daysFromToday(-1) ? 'Review yesterday’s cash and sales.' : `Review cash and sales for ${displayDate(closeOn)}.`;
-  return html`<div class="breakdown">
-    <button class="button money-tools" type="button" data-action="record-money">${icon('repeat')} Payments, expenses & more</button>
-    <h3>${dateSpan(periodRange())}</h3>
-    <div class="day-split">${split(totals.received_by)}</div>
+  const part = (list, label, cents) => `<button type="button" data-action="day-list" data-list="${list}"><span>${label}</span><strong class="day-money">${money(cents)}</strong></button>`;
+  const side = (direction, iconName, label, cents) => `<a href="#ledger/${direction}" class="${direction}"><span>${icon(iconName)}${label}</span><strong class="day-money">${money(cents)}</strong></a>`;
+  byId('day-figures').innerHTML = html`
+    <div class="day-hero">
+      <button type="button" class="hero-main" data-action="day-list" data-list="received">
+        <span>Money received</span><strong class="day-money">${money(totals.received_cents)}</strong>
+        <span class="day-split">${split(totals.received_by)}</span>
+      </button>
+      <div class="hero-pair">${part('sales', 'Sales', totals.sales_cents)}${part('spent', 'Spent', totals.spent_cents)}</div>
+    </div>
     <div class="day-net"><span>Net cash flow <button type="button" class="info" data-action="net-info" aria-expanded="false" aria-controls="net-about" aria-label="What is net cash flow?"><i aria-hidden="true">i</i></button></span><b class="day-money">${signedMoney(totals.net_cents)}</b></div>
     <div id="net-about" hidden><p>Money that came in, less money that went out. It is not profit: stock you still have and money owed to you are not in it.</p>
       ${extras.length ? `<dl class="day-extras">${extras.map(([label, cents]) => `<div><dt>${label}</dt><dd class="day-money">${money(cents)}</dd></div>`).join('')}</dl>` : ''}</div>
-
-    <a class="button" href="#history" data-action="see-all">View activity</a>
-    <section class="end-day">${icon('calendar')}<span><strong>End of day</strong><small>${closeText}</small></span><a class="more" href="#closing" data-action="close-day" data-day="${closeOn}">Close day →</a></section></div>`;
-}
-
-async function showBreakdown() {
-  const [start, end] = periodRange();
-  showDialog('Money breakdown', '<p class="loading-breakdown" role="status">Loading…</p>');
-  const loading = dialogContent.querySelector('.loading-breakdown');
-  try {
-    const totals = await (await api(`/overview?start=${start}&end=${end}`)).json();
-    if (dialog.open && loading.isConnected) showDialog('Money breakdown', breakdown(totals));
-  } catch (error) {
-    loading.textContent = error.message;
-  }
+    <div class="section-head"><h2>Outstanding balances</h2><a class="more" href="#ledger/receivable">See all</a></div>
+    <div class="owed-pair">${side('receivable', 'in', 'Owed to you', totals.receivable_cents)}${side('payable', 'out', 'You owe', totals.payable_cents)}</div>
+    <div class="section-head"><h2>Recent activity</h2><a class="more" href="#history" data-action="see-all">See all</a></div>
+    <div class="money-list">${recent.map(moneyRow).join('') || empty('No money recorded in this period.')}</div>
+    <section class="end-day">${icon('calendar')}<span><strong>End of day</strong><small>${closeText}</small></span><a class="more" href="#closing" data-action="close-day" data-day="${closeOn}">Close day →</a></section>`;
 }
 
 async function renderDay() {
@@ -486,7 +460,6 @@ async function renderDay() {
     const [totals, items] = await Promise.all(['/overview', '/transactions'].map(async (path) => (await api(path + query)).json()));
     if (request !== dayRequest) return;
     dayItems = items;
-    dayTotals = totals;
     error.hidden = true;
     paintDay(totals);
   } catch (failure) {
@@ -500,7 +473,7 @@ async function renderDay() {
 function showDayList(name) {
   const [title, keep] = dayLists[name];
   const rows = groupRows(dayItems.filter((item) => !item.correction && !item.reversed && keep(item)));
-  showDialog(t(title), `${name === 'received' ? breakdown(dayTotals) : ''}<div class="money-list">${rows.map(moneyRow).join('') || empty('Nothing recorded in this period.')}</div>`, null, 'float');
+  showDialog(t(title), `<div class="money-list">${rows.map(moneyRow).join('') || empty('Nothing recorded in this period.')}</div>`, null, 'float');
 }
 
 function showDayPeriods() {
@@ -584,8 +557,7 @@ function renderLedger() {
   const heading = { all: 'Latest entries', followup: 'Follow-up due', paid: 'Settled', ...directions }[filter];
   const count = query ? plural(rows.length, 'match', 'matches') : plural(rows.length, 'entry', 'entries');
   byId('ledger-sub').innerHTML = html`<h2>${heading}</h2><span>${count}</span>`;
-  byId('ledger-add').dataset.direction = filter;
-  ['ledger-add', 'ledger-sub', 'ledger-balances', 'ledger-search', 'filters', 'ledger-tools'].forEach((id) => { byId(id).hidden = !entries.length; });
+  ['ledger-sub', 'ledger-balances', 'ledger-search', 'filters', 'ledger-tools'].forEach((id) => { byId(id).hidden = !entries.length; });
   byId('ledger-list').innerHTML = rows.length ? html`<div class="search-results">${rows.map((entry) => entryRow(entry)).join('')}</div>` : (entries.length
     ? empty(query ? (filter === 'all' ? 'No entries match your search.' : 'No matches in this filter. Choose All entries to search the full ledger.') : 'No entries in this view.')
     : emptyLedger());
@@ -609,6 +581,7 @@ function contactCard(items, expanded) {
     <span class="contact-name"><strong>${escape(first.contact)}</strong><small>${escape(description)}</small></span>
     <span class="contact-totals">${amount('Owes you', incoming, 'receivable')}${amount('You owe', outgoing, 'payable')}${open ? '' : 'Settled'}</span>
     ${icon('chevron')}`;
+  if (items.length === 1) return html`<button type="button" class="contact-summary" data-action="detail" data-entry="${escape(first.id)}">${summary}</button>`;
   return html`<details data-contact="${escape(first.contact)}"${expanded ? ' open' : ''}>
     <summary class="contact-summary">${summary}</summary>
     <div class="contact-history">${items.map((entry) => entryRow(entry, true)).join('')}</div>
@@ -645,19 +618,15 @@ function render() {
   }
   const overviewPrivacy = byId('overview-privacy');
   if (overviewPrivacy) overviewPrivacy.hidden = !apiReady || page !== 'overview';
-  const sale = document.querySelector('.fab');
-  sale.dataset.action = financeReady ? 'new-sale' : 'new';
-  sale.querySelector('span').textContent = financeReady ? 'Sale' : 'Add debt';
-  sale.disabled = !apiReady;
-  document.querySelector('.day-top').hidden = !financeReady || !apiReady || page !== 'overview';
+  document.querySelector('.fab').setAttribute('aria-label', financeReady ? 'Record' : 'Add debt');
   document.querySelectorAll('[data-nav]').forEach((link) => {
     // Contacts is one of the tabs under Debts.
     if (link.dataset.nav === (page === 'contacts' ? 'ledger' : page)) link.setAttribute('aria-current', 'page');
     else link.removeAttribute('aria-current');
+    if (link.dataset.nav === 'history' || link.dataset.nav === 'insights') link.hidden = !financeReady;
   });
   byId('account').hidden = !hasSession();
   byId('account-email').textContent = byId('account').hidden ? t('Demo workspace') : signedInEmail();
-  byId('shop-name').textContent = businessName || 'Kwanja';
   byId('settings-shop').textContent = businessName || 'Kwanja';
   byId('settings-initials').textContent = (businessName || 'Kwanja').trim().split(/\s+/).slice(0, 2).map((word) => [...word][0]).join('').toUpperCase();
   byId('settings-import').hidden = !apiMode || !workshopLedger;
@@ -681,11 +650,7 @@ function render() {
 }
 
 function showDialog(title, content, focusSelector, kind = 'float') {
-  discardNext = null;
-  if (!dialog.open) {
-    returnFocus = document.activeElement;
-    if (isWorkspaceRoute() && !history.state?.shopDialog) history.pushState({ shopDialog: true }, '');
-  }
+  if (!dialog.open) returnFocus = document.activeElement;
   dialog.className = kind;
   dialog.querySelector('.discard-bar')?.remove();
   byId('dialog-title').textContent = title;
@@ -701,17 +666,18 @@ function showDialog(title, content, focusSelector, kind = 'float') {
 function walkthroughSteps() {
   return [
     ['Record your money', 'plus', financeReady
-      ? 'Tap + Sale for a sale. Open Menu for payments, invoices, expenses and other records.'
+      ? (invoicesReady ? 'Tap + to record a sale, an invoice, an expense or a payment. A sale can be paid in full, in part or on credit.'
+        : 'Tap + to record a sale, an expense, a payment or a debt. A sale can be paid in full, in part or on credit.')
       : 'Tap + to add a debt. For a repair, you can include the job reference, deposit and pickup date.'],
     ['Print a receipt', 'files', financeReady
       ? 'After saving a sale, tap Generate receipt. Share it on WhatsApp or download it as a PDF.'
       : 'Open a customer’s balance and choose Receipt. Share it on WhatsApp or download it as a PDF.'],
-    ['Make receipts yours', 'settings', 'Open Menu, My shop, then Business profile, to add your logo, contacts, till number and warranty.'],
+    ['Make receipts yours', 'settings', 'Open Menu, then Business profile, to add your logo, contacts, till number and warranty.'],
     financeReady && ['See the whole story', 'wallet', 'Tap a transaction to see what is paid, what is owed and its payment history. Take a payment or correct a mistake from there.'],
     ['Follow up on a balance', 'whatsapp', workshopLedger
-      ? 'Open Menu, Shop records, then Follow-ups, to see who to chase. Check the WhatsApp message before you send it.'
+      ? 'Open Menu, then Follow-ups, to see who to chase. Check the WhatsApp message before you send it.'
       : 'Open a customer’s unpaid entry and choose WhatsApp reminder. Check the message before you send it.'],
-    financeReady && ['Close the day', 'check', 'Open Menu, Reports, then Close the day, to compare the cash you count with what your records expect.'],
+    financeReady && ['Close the day', 'check', 'Open Menu, then Close the day, to compare the cash you count with what your records expect.'],
   ].filter(Boolean);
 }
 const seenWalkthroughs = new Set();
@@ -761,7 +727,60 @@ function field(label, control, help = '') {
 }
 
 function dateField(label, name, value = '', help = '') {
-  return field(label, html`<input type="date" name="${name}" value="${escape(value)}">`, help);
+  return html`<div class="field date-field">
+    <span id="date-label-${name}">${t(label)}</span>
+    <input type="hidden" name="${name}" value="${escape(value)}">
+    <details class="date-picker">
+      <summary aria-labelledby="date-label-${name} date-value-${name}" ${help ? `aria-describedby="date-help-${name}"` : ''}>
+        <span id="date-value-${name}" class="date-value" data-empty="${!value}">${value ? pickerDateFormat.format(new Date(`${value}T00:00:00`)) : t('Choose a date')}</span>
+        <svg class="icon" aria-hidden="true"><use href="#i-calendar"/></svg>
+      </summary>
+      <div class="date-panel"></div>
+    </details>
+    ${help ? html`<small id="date-help-${name}">${t(help)}</small>` : ''}
+  </div>`;
+}
+
+function renderCalendar(picker, date, focusDay = false) {
+  const today = localDate();
+  const selected = picker.previousElementSibling.value;
+  const year = date.getFullYear();
+  const month = date.getMonth();
+  const first = new Date(date);
+  first.setDate(1);
+  const last = new Date(first);
+  last.setMonth(month + 1, 0);
+  const offset = (first.getDay() + 6) % 7;
+  const panel = picker.querySelector('.date-panel');
+  panel.innerHTML = html`<div class="date-heading">
+    <button type="button" data-month="-1" aria-label="Previous month"${year === 1 && month === 0 ? ' disabled' : ''}><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></button>
+    <strong aria-live="polite">${pickerMonthFormat.format(date)}</strong>
+    <button type="button" data-month="1" aria-label="Next month"${year === 9999 && month === 11 ? ' disabled' : ''}><svg class="icon" aria-hidden="true"><use href="#i-chevron"/></svg></button>
+  </div>
+  <div class="date-days">
+    ${weekdays.map((day, index) => html`<abbr title="${t(day)}">${day.slice(0, 2)}</abbr>`).join('')}
+    ${'<span aria-hidden="true"></span>'.repeat(offset)}
+    ${Array.from({ length: last.getDate() }, (_, index) => {
+      const day = new Date(first);
+      day.setDate(index + 1);
+      const value = localDate(day);
+      return html`<button type="button" data-day="${value}" aria-label="${pickerDateFormat.format(day)}" aria-pressed="${selected === value}"${value === today ? ' aria-current="date"' : ''} tabindex="${day.getDate() === date.getDate() ? 0 : -1}">${day.getDate()}</button>`;
+    }).join('')}
+  </div>
+  <div class="date-actions">
+    <button type="button" data-set-date="${today}">Today</button>
+    <button type="button" data-set-date=""${selected ? '' : ' disabled'}>Clear date</button>
+  </div>`;
+  if (focusDay) panel.querySelector('[data-day][tabindex="0"]').focus();
+}
+
+function selectCalendarDate(picker, value) {
+  picker.previousElementSibling.value = value;
+  const label = picker.querySelector('.date-value');
+  label.textContent = value ? pickerDateFormat.format(new Date(`${value}T00:00:00`)) : t('Choose a date');
+  label.dataset.empty = String(!value);
+  picker.open = false;
+  picker.querySelector('summary').focus();
 }
 
 // The phone's own contact picker, where the browser has one. Only the person chosen is shared with the page.
@@ -827,7 +846,8 @@ function showNew(previous = null) {
     ${field('Contact’s mobile number (optional)', html`<input name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="24" placeholder="07XX XXX XXX" value="${escape(previous?.phone || '')}">`)}` : ''}
     ${dateField('Payment due date (optional)', 'due')}
     ${field('Note (optional)', html`<input name="note" maxlength="120" placeholder="e.g. Screen replacement">`)}
-    <div class="form-foot"><p class="form-error" role="alert" hidden></p><button class="button primary" type="submit">Save debt</button></div>
+    <p class="form-error" role="alert" hidden></p>
+    <div class="form-actions"><button class="button primary" type="submit">Save debt</button></div>
   </form>`, previous ? '[name=amount]' : '[name=contact]');
 }
 
@@ -841,23 +861,18 @@ function showDetail(entry) {
   const deposit = entry.payments.find((payment) => payment.is_deposit);
   const paid = paidTotal(entry);
   const details = [
-    isOverdue(entry) && ['Payment due', displayDate(entry.due)],
     entry.pickup_on && ['Pickup', displayDate(entry.pickup_on)],
     entry.promised_on && ['Promised payment', displayDate(entry.promised_on)],
     entry.last_follow_up && ['Last contacted', displayDate(entry.last_follow_up)],
   ].filter(Boolean);
   const tile = (action, name, label) => html`<button type="button" data-action="${action}">${icon(name)}<span>${t(label)}</span></button>`;
-  showDialog(entry.direction === 'receivable' ? 'Customer' : 'Supplier', html`<div class="person">
-    ${avatar(entry.contact)}<h3>${escape(entry.contact)}</h3>
-    ${entry.phone ? html`<a href="tel:${escape(kenyanMobile(entry.phone) || entry.phone)}">${icon('phone')} ${escape(entry.phone)}</a>` : ''}
-    </div>
-    <div class="detail-top">
-      <p>${t(directions[entry.direction])}<span class="${status.color}">${status.text}</span></p>
-      <strong class="detail-amount${formatAmount(balance).length > 9 ? ' long' : ''}">${money(balance)}</strong>
+  showDialog(entry.contact, html`<div class="detail-top ${balance ? entry.direction : 'settled'}">
+      <div><strong class="detail-amount${formatAmount(balance).length > 9 ? ' long' : ''}">${money(balance)}</strong><p>${t(directions[entry.direction])} · <span class="${status.color}">${status.text}</span></p></div>
     </div>
     <div class="claim-card">
-      <p class="claim-job">${escape(entryDescription(entry))}</p>
-      <div class="claim-foot"><span>${t('Original amount')} ${money(entry.cents)}</span><span>${displayDate(entry.date)}</span></div>
+      <div class="claim-head"><img src="../logo/kwanja-mark.svg" alt=""><span>${escape(entry.job_reference || t(entryKinds[entry.kind]))}</span></div>
+      <p class="claim-job">${escape(entry.note || entryDescription(entry))}</p>
+      <div class="claim-foot"><span><small>${t('Original amount')}</small>${money(entry.cents)}</span><span><small>${t('Added')}</small>${displayDate(entry.date)}</span></div>
     </div>
     <div class="tiles">
       ${balance > 0 && entry.direction === 'receivable' ? tile('reminder', 'send', 'Remind') : ''}
@@ -865,9 +880,10 @@ function showDetail(entry) {
       ${entry.direction === 'receivable' ? tile('entry-receipt', 'files', 'Receipt') : ''}
       ${tile('repeat-entry', 'repeat', 'New entry')}
     </div>
+    ${balance > 0 ? html`<button class="button primary block-pay" type="button" data-action="payment">${icon('down')}<span>${t('Record payment')}</span></button>` : ''}
     <section class="detail-history"><h3>${t('Payment history')}</h3><p class="history-total">${t('{amount} paid', { amount: money(paid) })}${deposit ? ` · ${t('Deposit')} ${money(deposit.cents)}` : ''}</p>${history ? html`<ul>${history}</ul>` : html`<p class="help">${t('No payments recorded yet.')}</p>`}</section>
-    ${details.length ? html`<dl class="workshop-meta">${details.map(([label, value]) => html`<div><dt>${t(label)}</dt><dd>${escape(value)}</dd></div>`).join('')}</dl>` : ''}
-    ${balance > 0 ? html`<div class="form-foot"><button class="button primary block-pay" type="button" data-action="payment">${icon('down')}<span>${t('Record payment')}</span></button></div>` : ''}`);
+    ${entry.phone ? html`<a class="detail-link" href="tel:${escape(kenyanMobile(entry.phone) || entry.phone)}"><span>${icon('phone')}</span><span><small>${t('Mobile number')}</small><strong>${escape(entry.phone)}</strong></span><span class="call-tag">${t('Call')}</span></a>` : ''}
+    ${details.length ? html`<dl class="workshop-meta">${details.map(([label, value]) => html`<div><dt>${t(label)}</dt><dd>${escape(value)}</dd></div>`).join('')}</dl>` : ''}`);
 }
 
 // Show what the typed amount leaves owing, and warn as soon as it is too much.
@@ -971,15 +987,7 @@ function unsavedForm() {
   return dialog.classList.contains('float') && Boolean(dialogContent.querySelector('form[data-dirty]'));
 }
 
-let discardNext = null;
-
-function leaveDraft(next) {
-  if (unsavedForm()) askDiscard(next);
-  else next();
-}
-
-function askDiscard(next = null) {
-  discardNext = next;
+function askDiscard() {
   if (!dialog.querySelector('.discard-bar')) {
     const form = dialogContent.querySelector('form[data-dirty]').dataset.form;
     const what = { new: 'debt', 'follow-up': 'change', 'import-save': 'import', sms: 'message', 'money-sms': 'message', reminder: 'message', profile: 'change', txn: 'change' }[form] || form;
@@ -995,42 +1003,12 @@ function requestClose() {
   else dialog.close();
 }
 
-// Keep the browser's constraints, but put feedback beside the visible control.
-function clearFieldError(form) {
-  form.querySelector('.field-error')?.remove();
-  form.querySelectorAll('[aria-describedby="field-error"]').forEach(control => {
-    control.removeAttribute('aria-invalid');
-    control.removeAttribute('aria-describedby');
-  });
-}
-
-function fieldError(form, name, message) {
-  clearFieldError(form);
-  const input = form.querySelector(`[name="${name}"]`);
-  const control = input.closest('.dd')?.querySelector('.dd-button') || input;
-  const group = control.closest('.split-inputs') || control.closest('.field, .amount-field, .choice, .sale-type') || control.parentElement;
-  const details = group.closest('details');
-  if (details) details.open = true;
-  const note = document.createElement('small');
-  note.className = note.id = 'field-error';
-  note.setAttribute('role', 'alert');
-  note.textContent = message;
-  const suggestions = input.closest('.dd-suggest');
-  if (suggestions) suggestions.before(note);
-  else group.append(note);
-  control.setAttribute('aria-invalid', 'true');
-  control.setAttribute('aria-describedby', note.id);
-  control.focus({ preventScroll: true });
-  group.scrollIntoView({ block: 'nearest' });
-}
-
 function showError(form, message) {
   const error = form.querySelector('.form-error');
   error.dataset.message = message || '';
   error.textContent = t(message);
   error.classList.remove('success');
   error.hidden = false;
-  if (message) error.scrollIntoView({ block: 'nearest' });
 }
 
 function amountToCents(amount) {
@@ -1059,8 +1037,10 @@ function saveEntryView(saved, message) {
 async function submitNew(form, values) {
   const cents = amountToCents(values.amount);
   const contact = values.contact.trim();
-  if (!contact) return fieldError(form, 'contact', 'Enter the customer or supplier name.');
-  if (!cents) return fieldError(form, 'amount', amountHint(values.amount));
+  if (!contact || !cents) {
+    showError(form, 'Enter a contact and a positive amount with up to two decimal places.');
+    return;
+  }
   const phone = kenyanMobile(values.phone);
   const deposit = amountToCents(values.deposit || '0');
   if (values.phone?.trim() && !phone) {
@@ -1358,45 +1338,29 @@ function showShopMenu() {
     return target.startsWith('#') ? `<a href="${target}" data-action="close"${target === here ? ' aria-current="page"' : ''}>${content}</a>`
       : `<button type="button" data-action="${target}">${content}</button>`;
   };
-  const group = (name, title, hint, items) => `<details name="shop-sections">
-    <summary>${icon(name)}<span>${title}<small>${hint}</small></span>${icon('chevron')}</summary>
-    <div>${items.filter(Boolean).join('')}</div></details>`;
+  const group = (title, items) => (items.some(Boolean) ? `<h3>${title}</h3><div>${items.filter(Boolean).join('')}</div>` : '');
   const canImport = apiMode && workshopLedger;
   const email = realAccount() ? signedInEmail() : 'Demo workspace';
   const initials = (businessName || 'Kwanja').trim().split(/\s+/).slice(0, 2).map((word) => [...word][0]).join('').toUpperCase();
   showDialog('Menu', html`<nav class="drawer-menu" aria-label="Menu">
     <div class="drawer-who"><span aria-hidden="true">${escape(initials)}</span><p><strong>${escape(businessName || 'Kwanja')}</strong><small>${escape(email)}</small></p></div>
-    ${group('wallet', 'Record money', financeReady ? 'Sale, payment, expense, transfer' : 'Debts and payments', [
-      financeReady && item('plus', 'New sale', 'new-sale'),
-      item('in', 'Customer payment', 'receive-debt'),
-      item('out', 'Pay supplier', 'pay-supplier'),
-      financeReady && item('out', 'Add expense', 'new-expense'),
-      financeReady && item('repeat', 'Move money', 'new-transfer'),
-      item('ledger', 'Add existing debt', 'new'),
-      item('phone', 'Paste M-Pesa SMS', financeReady ? 'money-sms' : 'pick-payment'),
-    ])}
-    ${group('files', 'Shop records', financeReady ? 'Activity, invoices, contacts' : 'Contacts and exports', [
-      financeReady && item('repeat', 'Activity', '#history'),
+    ${group('Business', [
       invoicesReady && item('files', 'Invoices', 'invoices'),
       item('people', 'Contacts', '#contacts'),
       workshopLedger && item('whatsapp', 'Follow-ups', '#ledger/followup'),
-      canImport && item('download', 'Import records', 'import'),
-      item('send', 'Export records', 'export'),
-    ])}
-    ${financeReady ? group('chart', 'Reports', 'Money breakdown, insights, closing the day', [
-      item('wallet', 'Money breakdown', 'breakdown'),
-      item('chart', 'Insights', '#insights'),
-      item('check', 'Close the day', '#closing'),
+      financeReady && item('check', 'Close the day', '#closing'),
+      financeReady && item('files', 'Paste M-Pesa SMS', 'money-sms'),
       emailReady && item('send', 'Email reports', '#notifications'),
-    ]) : ''}
-    ${group('settings', 'My shop', 'Profile, settings and help', [
+    ])}
+    ${group('Account and tools', [
       isAdmin && item('lock', 'Admin dashboard', 'admin'),
       item('wallet', 'Business profile', 'business'),
       realAccount() && item('lock', 'Account and security', 'account-security'),
+      canImport && item('download', 'Import records', 'import'),
+      item('send', 'Export records', 'export'),
       item('settings', 'Settings', '#settings'),
-      item('play', 'Quick tour', 'walkthrough'),
     ])}
-    ${realAccount() ? item('signout', 'Sign out', 'signout') : ''}
+    ${group('Support', [item('play', 'Quick tour', 'walkthrough'), realAccount() && item('signout', 'Sign out', 'signout')])}
   </nav>`, null, 'drawer');
 }
 
@@ -1424,14 +1388,6 @@ const plainAmount = (value) => {
 const typedCents = (value) => amountToCents(plainAmount(value));
 const amountHint = (value) => (String(value || '').trim() ? 'Check the amount. Type it like 1500 or 1,500.50.' : 'Enter the amount.');
 
-function choosePayment(direction) {
-  if (!apiReady) return;
-  const open = sortedEntries().filter(entry => outstanding(entry) > 0 && (!direction || entry.direction === direction));
-  const title = direction === 'receivable' ? 'Customer payment' : direction ? 'Pay supplier' : 'Choose a balance';
-  showDialog(title, open.length ? html`<div class="search-results">${open.map(entry => entryRow(entry).replace('data-action="detail"', 'data-action="pay-entry"')).join('')}</div>`
-    : empty('No open balances.') + '<button class="button" type="button" data-action="new">Add an existing debt</button>');
-}
-
 function showQuickAdd() {
   if (!apiReady) return;
   const option = (action, tone, name, title) => html`<button type="button" data-action="${action}"><span class="tool-icon ${tone}">${icon(name)}</span><strong>${title}</strong></button>`;
@@ -1456,13 +1412,7 @@ function showQuickAdd() {
 function showSale(preset = {}) {
   showDialog('New sale', html`<form class="form record" data-form="sale" data-source="${preset.reference ? 'sms' : 'manual'}">
     ${amountField(preset.amount)}
-    <div class="sale-type">
-      <select name="category" aria-label="What did you sell?">
-        <option value="">What did you sell?</option>
-        ${saleCategories.flat().map(name => `<option>${escape(name)}</option>`).join('')}
-      </select>
-      <div data-show="category=Other" hidden>${textInput('custom', 'Your category', '', 'maxlength="40"')}</div>
-    </div>
+    ${categoryField('What did you sell?', saleCategories)}
     ${choices('Payment status', 'paid', [['all', 'Paid in full'], ['part', 'Partial'], ['later', 'On credit']], 'all')}
     <div data-show="paid=part" hidden>${textInput('part', 'Amount paid now', '', 'inputmode="decimal"')}</div>
     <dl class="live-sum" data-show="paid=part,later" hidden aria-live="polite"></dl>
@@ -1471,7 +1421,7 @@ function showSale(preset = {}) {
     <div data-slot="needed"></div>
     <div data-show="paid=all,part">${choices('Payment method', 'method', [...payMethods, ['mixed', 'Mixed']], preset.reference ? 'mpesa' : '')}</div>
     <div data-show="method=mixed" data-also="paid=all,part" hidden><div class="split-inputs">${payMethods.map(([key, name]) => textInput(`split_${key}`, name, '', 'inputmode="decimal"')).join('')}</div><p class="allocate" role="status"></p></div>
-    <details class="ref"><summary>Customer &amp; details</summary>
+    <details class="ref"><summary>Add details</summary>
       <div data-slot="optional"><div data-customer>
         ${textInput('contact', 'Customer name')}
         ${textInput('phone', 'Customer phone', '', 'type="tel" maxlength="24"')}
@@ -1573,24 +1523,24 @@ async function refreshAfterMoney(message) {
 
 async function submitSale(form, values) {
   const cents = typedCents(values.amount);
-  if (!cents) return fieldError(form, 'amount', amountHint(values.amount));
+  if (!cents) return showError(form, amountHint(values.amount));
   const category = values.category === 'Other' ? (values.custom || '').trim() || 'Other' : values.category;
-  if (!values.category) return fieldError(form, 'category', 'Choose what you sold.');
+  if (!values.category) return showError(form, 'Choose what it was.');
   const paid = values.paid === 'later' ? 0 : values.paid === 'part' ? typedCents(values.part) : cents;
-  if (values.paid === 'part' && (!paid || paid >= cents)) return fieldError(form, 'part', values.part.trim() ? 'Enter a part smaller than the total.' : 'Enter the amount paid now.');
+  if (values.paid === 'part' && (!paid || paid >= cents)) return showError(form, 'Enter a part smaller than the total.');
   let payments = [];
   const code = (values.reference || '').trim();
   const source = form.dataset.source;
   if (paid) {
-    if (!values.method) return fieldError(form, 'method', 'Choose how it was paid.');
+    if (!values.method) return showError(form, 'Choose how it was paid.');
     if (values.method === 'mixed') {
       const unread = payMethods.find(([method]) => {
         const typed = (values[`split_${method}`] || '').trim();
         return typed && !typedCents(typed) && !/^0+(\.0{0,2})?$/.test(typed);
       });
-      if (unread) return fieldError(form, `split_${unread[0]}`, `Check the ${unread[1]} amount.`);
+      if (unread) return showError(form, `Check the ${unread[1]} amount.`);
       payments = payMethods.map(([method]) => ({ method, cents: typedCents(values[`split_${method}`]) })).filter((part) => part.cents);
-      if (payments.reduce((sum, part) => sum + part.cents, 0) !== paid) return fieldError(form, `split_${payMethods[0][0]}`, `The parts must add up to ${money(paid)}.`);
+      if (payments.reduce((sum, part) => sum + part.cents, 0) !== paid) return showError(form, `The parts must add up to ${money(paid)}.`);
     } else {
       payments = [{ method: values.method, cents: paid }];
     }
@@ -1600,7 +1550,7 @@ async function submitSale(form, values) {
   } else if (code) {
     return showError(form, 'Nothing is paid yet, so clear the M-Pesa code.');
   }
-  if (paid < cents && !values.contact.trim()) return fieldError(form, 'contact', 'Add the customer’s name for the unpaid balance.');
+  if (paid < cents && !values.contact.trim()) return showError(form, 'Add the customer’s name for the unpaid balance.');
   const saved = await submitToApi(form, '/sales', {
     cents, category, payments, contact: values.contact.trim(), description: values.description.trim(),
     done: values.done === 'yes', phone: values.phone.trim() || null,
@@ -2022,11 +1972,7 @@ function showSaleDone(sale, payments, phone, paid) {
   };
   showDialog('Sale recorded', html`<div class="sale-done">
     <span class="sale-tick" aria-hidden="true">${icon('check')}</span>
-    <strong class="day-money">${money(sale.cents)}</strong>
-    <dl class="live-sum">
-      <div><dt>Paid now</dt><dd class="day-money">${money(paid)}</dd></div>
-      <div><dt>Balance due</dt><dd class="day-money">${money(sale.outstanding_cents)}</dd></div>
-    </dl>
+    <strong class="day-money">${money(paid || sale.cents)}</strong>
     <p>${escape([paid ? '' : 'On credit', sale.description || sale.category, sale.contact].filter(Boolean).join(' · '))}</p>
     <button class="button primary" type="button" data-action="sale-receipt">Generate receipt</button>
     <button class="button" type="button" data-action="close">Done</button>
@@ -2056,7 +2002,6 @@ async function showInvoices() {
 
 const invoiceLine = (line = {}) => html`<div class="line">
   <input name="item" maxlength="80" autocomplete="off" placeholder="Item or service" aria-label="Item" value="${escape(line.name || '')}">
-  <button type="button" class="remove-line" data-action="remove-line" aria-label="Remove item">${icon('close')}</button>
   <input name="qty" inputmode="numeric" autocomplete="off" aria-label="Quantity" value="${line.qty || 1}">
   <input name="price" inputmode="decimal" autocomplete="off" placeholder="Price" aria-label="Price of one" value="${line.cents ? line.cents / 100 : ''}">
 </div>`;
@@ -2066,12 +2011,6 @@ function invoiceLines(form) {
     const [name, qty, price] = [...row.querySelectorAll('input')].map((input) => input.value.trim());
     return { name, qty: Number(qty), cents: typedCents(price), price };
   }).filter((line) => line.name || line.price);
-}
-
-function updateLineButton(form) {
-  const add = form.querySelector('[data-action="invoice-line"]');
-  add.disabled = form.querySelectorAll('.line').length >= 20;
-  add.textContent = add.disabled ? 'Maximum 20 items' : '+ Add another item';
 }
 
 function showInvoiceForm(item = null) {
@@ -2092,7 +2031,6 @@ function showInvoiceForm(item = null) {
     <div class="form-foot"><button class="button primary" type="submit">Create invoice</button><button class="button" type="button" data-action="invoice-draft">Save draft</button>
       ${item ? html`<button class="link" type="button" data-action="invoice-discard" data-id="${item.id}">Delete draft</button>` : ''}</div>
   </form>`, null, 'float');
-  updateLineButton(dialogContent.querySelector('form'));
 }
 
 async function saveInvoice(form, create) {
@@ -2428,6 +2366,7 @@ function updateSaleSums(form) {
 }
 
 // Transaction history: fetched for the chosen dates, then narrowed on the phone.
+const historyKinds = { all: 'All', sales: 'Sales', expenses: 'Expenses', deposits: 'Deposits', repayments: 'Debt payments', refunds: 'Refunds', transfers: 'Transfers' };
 const historyPurposes = { sales: ['sale', 'credit'], expenses: ['expense', 'stock', 'fee', 'supplier', 'withdrawal'], deposits: ['deposit'], repayments: ['debt', 'supplier'], refunds: ['refund'], transfers: ['transfer'] };
 const txnHistory = { start: '', end: '', kind: 'all', method: 'all', query: '', removed: false, items: [], request: 0 };
 
@@ -2473,7 +2412,7 @@ function paintHistory() {
   byId('history-count').textContent = plural(items.length, 'transaction');
   byId('history-list').innerHTML = [...days].map(([date, list]) => html`<section class="history-day">
     <h2><span>${date === localDate() ? 'Today' : date === daysFromToday(-1) ? 'Yesterday' : displayDate(date)}</span><small class="day-money"><b class="in">In ${formatAmount(sum(list, 'in'))}</b><b class="out">Out ${formatAmount(sum(list, 'out'))}</b></small></h2>
-    <div class="money-list">${list.map(moneyRow).join('')}</div></section>`).join('') || empty(txnHistory.items.length ? 'No transactions match.' : 'No transactions in these dates.');
+    <div class="money-list">${list.map(moneyRow).join('')}</div></section>`).join('') || empty('No transactions match.');
 }
 
 async function renderHistory() {
@@ -2550,7 +2489,7 @@ function paintInsights(now, before, items, ranges) {
   const perDay = days.map((day) => [day, live.filter((item) => item.flow === 'in' && item.date === day).reduce((sum, item) => sum + item.cents, 0)]);
   const most = Math.max(...perDay.map(([, cents]) => cents), 0);
   const weekday = (day) => new Intl.DateTimeFormat('en-GB', { weekday: 'short' }).format(new Date(`${day}T00:00:00`));
-  const chartLabel = (day, cents) => escape(`${weekday(day)} ${displayDate(day)}: ${money(cents)}`);
+  const tickEvery = perDay.length > 10 ? 5 : 1;
   const spent = new Map();
   live.filter((item) => item.flow === 'out' && ['expense', 'stock', 'supplier', 'fee'].includes(item.purpose) && item.date >= ranges.now[0])
     .forEach((item) => { const name = item.category || purposeNames[item.purpose]; spent.set(name, (spent.get(name) || 0) + item.cents); });
@@ -2560,9 +2499,8 @@ function paintInsights(now, before, items, ranges) {
       <h2 id="chart-title">Money received</h2>
       <p class="chart-figure"><strong class="day-money">${money(now.received_cents)}</strong>${insightChange(now.received_cents, before.received_cents, true)}</p>
       <p class="chart-dates">${dateSpan(ranges.now)} compared with ${dateSpan(ranges.before)}</p>
-      ${document.documentElement.classList.contains('hide-amounts') ? '<p class="chart-note">Amounts are hidden.</p>'
-        : most ? `<div class="columns">${perDay.map(([day, cents]) => `<button type="button" data-action="chart-day" aria-label="${chartLabel(day, cents)}"><i style="height:${cents ? Math.max(cents / most * 100, 3) : 0}%"></i><small>${perDay.length > 10 ? displayDate(day) : weekday(day)}</small></button>`).join('')}</div>
-        <p class="chart-note" id="chart-note" role="status">${insightPeriod === 'today' ? 'Last 7 days. ' : ''}Tap a bar to see that day.</p>` : '<p class="chart-note">No money received yet.</p>'}
+      ${most ? `<div class="columns">${perDay.map(([day, cents], index) => `<button type="button" data-action="chart-day" data-note="${escape(`${weekday(day)} ${displayDate(day)}: ${money(cents)}`)}" aria-label="${escape(`${weekday(day)} ${displayDate(day)}: ${money(cents)}`)}"><i style="height:${cents ? Math.max(cents / most * 100, 3) : 0}%"></i><small>${tickEvery === 1 ? weekday(day) : index % tickEvery === 0 ? Number(day.slice(8)) : ''}</small></button>`).join('')}</div>
+      <p class="chart-note" id="chart-note" role="status">${document.documentElement.classList.contains('hide-amounts') ? 'Amounts are hidden.' : `${insightPeriod === 'today' ? 'Last 7 days. ' : ''}Tap a bar to see that day.`}</p>` : '<p class="chart-note">No money received yet.</p>'}
     </section>
     <dl class="facts">${fact('Sales', now.sales_cents, before.sales_cents, true)}${fact('Money spent', now.spent_cents, before.spent_cents, false)}${fact('Net cash flow', now.net_cents, before.net_cents, true)}</dl>
     <section class="insight"><h2>How you were paid</h2>${barRows(payMethods.map(([key, name]) => [name, now.received_by[key]]), 'No payments received.')}</section>
@@ -2570,8 +2508,6 @@ function paintInsights(now, before, items, ranges) {
     <section class="insight"><h2>Debt recovery</h2><dl class="facts">${fact('Old debts collected', now.recovered_cents, before.recovered_cents, true)}${fact('New credit given', now.new_credit_cents, before.new_credit_cents, false)}</dl>
       ${sumRows([['Owed to you now', money(now.receivable_cents)], ['You owe now', money(now.payable_cents)]])}
       <a class="more" href="#ledger/receivable">See debts</a></section>`;
-  const columns = byId('insights-body').querySelector('.columns');
-  if (columns) columns.scrollLeft = columns.scrollWidth;
 }
 
 async function renderInsights() {
@@ -2785,15 +2721,13 @@ const clickActions = {
   },
   'chart-day': (button) => {
     button.parentElement.querySelectorAll('button').forEach((other) => other.classList.toggle('picked', other === button));
-    if (!document.documentElement.classList.contains('hide-amounts')) byId('chart-note').textContent = button.getAttribute('aria-label');
+    if (!document.documentElement.classList.contains('hide-amounts')) byId('chart-note').textContent = button.dataset.note;
   },
   'close-day': (button) => { closingDay = button.dataset.day; },
   'see-all': () => { const [start, end] = periodRange(); Object.assign(txnHistory, { start, end, kind: 'all', method: 'all', query: '', removed: false }); },
   'history-export': exportHistory,
   'report-toggle': (button) => saveNotifications({ [button.dataset.key]: !reportSettings[button.dataset.key] }, button.dataset.key),
   'reopen-day': reopenDay,
-  breakdown: showBreakdown,
-  'record-money': showQuickAdd,
   'new-sale': () => showSale(),
   'new-expense': () => showExpense(),
   'new-transfer': () => showTransfer(),
@@ -2826,25 +2760,7 @@ const clickActions = {
   invoices: showInvoices,
   'new-invoice': () => showInvoiceForm(),
   'invoice-open': (button) => openInvoice(button.dataset.id),
-  'invoice-line': (button) => {
-    const list = button.form.querySelector('.lines');
-    if (list.children.length >= 20) return;
-    list.insertAdjacentHTML('beforeend', invoiceLine());
-    markDirty(button.form);
-    updateLineButton(button.form);
-    list.lastElementChild.querySelector('input').focus();
-  },
-  'remove-line': (button) => {
-    const form = button.form;
-    const row = button.closest('.line');
-    const focus = row.nextElementSibling || row.previousElementSibling;
-    if (!focus) return;
-    row.remove();
-    updateLineButton(form);
-    const input = focus.querySelector('input');
-    input.dispatchEvent(new Event('input', { bubbles: true }));
-    input.focus();
-  },
+  'invoice-line': (button) => { const list = button.closest('form').querySelector('.lines'); if (list.children.length < 20) { list.insertAdjacentHTML('beforeend', invoiceLine()); list.lastElementChild.querySelector('input').focus(); } },
   'invoice-draft': (button) => saveInvoice(button.closest('form'), false),
   'invoice-discard': (button) => discardInvoice(button.dataset.id),
   'invoice-pay': () => { activeEntry = entries.find((entry) => entry.id === slip.invoice.entry_id); if (activeEntry) showPayment(); },
@@ -2876,6 +2792,7 @@ const clickActions = {
   'day-dates': () => showDayDates(),
   'day-list': (button) => showDayList(button.dataset.list),
   new: (button) => {
+    if (financeReady && button?.classList.contains('fab')) return showQuickAdd();
     showNew();
     if (button?.dataset.direction !== 'payable') return;
     const radio = dialog.querySelector('[name="direction"][value="payable"]');
@@ -2883,9 +2800,11 @@ const clickActions = {
     radio.checked = true;
     radio.dispatchEvent(new Event('change', { bubbles: true }));
   },
-  'pick-payment': () => choosePayment(),
-  'receive-debt': () => choosePayment('receivable'),
-  'pay-supplier': () => choosePayment('payable'),
+  'pick-payment': () => {
+    if (!apiReady) return;
+    const open = sortedEntries().filter((entry) => outstanding(entry) > 0);
+    showDialog(t('Who is paying?'), open.length ? html`<div class="search-results">${open.map((entry) => entryRow(entry).replace('data-action="detail"', 'data-action="pay-entry"')).join('')}</div>` : empty('Nothing open yet.'));
+  },
   'pay-entry': (button) => {
     activeEntry = entries.find((entry) => String(entry.id) === button.dataset.entry);
     if (activeEntry) showPayment();
@@ -2914,18 +2833,17 @@ const clickActions = {
   'repair-demo-reminder': () => { const draft = byId('repair-demo-reminder'); draft.hidden = !draft.hidden; renderRepairDemo(); },
   'repair-demo-reset': () => { guidedRepair = sampleRepair(); byId('repair-demo-reminder').hidden = true; renderRepairDemo(); },
   close: requestClose,
-  discard: () => discardNext ? discardNext() : dialog.close(),
+  discard: () => dialog.close(),
   'keep-editing': () => {
-    discardNext = null;
     dialog.querySelector('.discard-bar').remove();
     (dialogContent.querySelector('[name="amount"]:not([type="hidden"])') || byId('dialog-title')).focus();
   },
   detail: (button) => showDetail(entries.find((entry) => entry.id === button.dataset.entry)),
-  payment: () => leaveDraft(() => showPayment()),
+  payment: () => showPayment(),
   reminder: showReminder,
-  'follow-up': () => leaveDraft(showFollowUp),
-  sms: () => leaveDraft(showSms),
-  back: () => leaveDraft(() => showDetail(activeEntry)),
+  'follow-up': showFollowUp,
+  sms: showSms,
+  back: () => showDetail(activeEntry),
   copy: copyReminder,
   privacy: togglePrivacy,
   chip: (button) => setPayAmount(button.dataset.amount),
@@ -3026,19 +2944,14 @@ invoiceFilm.querySelector('button').addEventListener('click', () => invoiceFilm.
 invoiceFilm.addEventListener('close', () => invoiceVideo.pause());
 
 const shopPreview = document.querySelector('.shop-preview');
-shopPreview.addEventListener('click', (event) => {
+shopPreview.querySelector('.phone-dock').addEventListener('click', (event) => {
   const selected = event.target.closest('[data-sample]');
   if (!selected) return;
-  shopPreview.querySelectorAll('.phone-dock button').forEach(button => {
-    button.setAttribute('aria-pressed', String(button === selected || (button.dataset.sample === 'menu' && !selected.closest('.phone-dock'))));
+  shopPreview.querySelectorAll('[data-sample]').forEach(button => {
+    button.setAttribute('aria-pressed', String(button === selected));
   });
   shopPreview.querySelectorAll('[data-sample-page]').forEach(page => {
     page.hidden = page.dataset.samplePage !== selected.dataset.sample;
-    if (!page.hidden) {
-      page.tabIndex = -1;
-      page.focus({ preventScroll: true });
-      page.scrollIntoView({ block: 'nearest' });
-    }
   });
 });
 
@@ -3795,18 +3708,7 @@ welcome.addEventListener('submit', async (event) => {
 
 document.addEventListener('click', (event) => {
   const button = event.target.closest('[data-action]');
-  // The dialog already occupies a history entry. Replace it with the chosen page.
-  if (button?.matches('.drawer-menu a[href^="#"], .breakdown a[href^="#"]') && history.state?.shopDialog && button.hash !== location.hash
-      && !event.metaKey && !event.ctrlKey && !event.shiftKey) {
-    event.preventDefault();
-    if (button.dataset.action !== 'close') clickActions[button.dataset.action](button);
-    dialog.close();
-    history.replaceState(null, '');
-    location.replace(button.hash);
-    return;
-  }
   if (button) clickActions[button.dataset.action](button);
-  if (button?.matches('.breakdown a')) dialog.close();
 });
 
 dialog.addEventListener('input', (event) => {
@@ -3829,37 +3731,10 @@ dialog.addEventListener('change', async (event) => {
   }
 });
 
-function dismissFieldError(event) {
-  const form = event.target.form;
-  if (form?.querySelector('.field-error')) clearFieldError(form);
-}
-
-dialog.addEventListener('input', dismissFieldError);
-dialog.addEventListener('change', dismissFieldError);
-dialog.addEventListener('invalid', (event) => {
-  const input = event.target;
-  const form = input.form;
-  if (!form?.matches('[data-form="sale"], [data-form="new"]')) return;
-  event.preventDefault();
-  if (input !== form.querySelector('input:invalid, select:invalid, textarea:invalid')) return;
-  let message = 'Check this field.';
-  if (input.name === 'contact') message = 'Enter the customer or supplier name.';
-  else if (input.type === 'date') message = input.validity.rangeOverflow ? 'Choose today or an earlier date.' : 'Enter a valid date.';
-  else if (input.validity.badInput) message = 'Enter a number.';
-  else if (input.validity.valueMissing) message = 'Enter the amount.';
-  else if (input.validity.rangeUnderflow) message = input.name === 'deposit' ? 'Enter zero or more.' : 'Enter at least KES 0.01.';
-  else if (input.validity.rangeOverflow) message = `Enter no more than KES ${input.max}.`;
-  else if (input.validity.stepMismatch) message = 'Use up to two decimal places.';
-  fieldError(form, input.name, message);
-}, true);
-
 dialog.addEventListener('submit', (event) => {
   event.preventDefault();
   const form = event.target;
-  if (form.dataset.busy || !form.dataset.form) return;
-  clearFieldError(form);
-  dialog.querySelector('.discard-bar')?.remove();
-  discardNext = null;
+  if (form.dataset.busy) return;
   if (apiMode && !navigator.onLine && form.dataset.form !== 'export') {
     showError(form, 'You’re offline. Leave this form open and try again when you reconnect.');
     return;
@@ -3873,7 +3748,6 @@ function markDirty(form) {
 }
 
 dialog.addEventListener('input', (event) => {
-  if (event.target.name === 'amount') event.target.classList.toggle('long', event.target.value.length > 10);
   if (event.target.name === 'amount' && event.target.form?.dataset.form === 'payment') updatePay(event.target.form);
   if (event.target.id === 'slip-service') { slip.service = event.target.value.trim(); refreshSlip(); }
   if (event.target.id === 'slip-powered') { slip.powered = event.target.checked; keepSetting('kwanja-receipt-powered', slip.powered ? 'yes' : 'no'); refreshSlip(); }
@@ -3896,6 +3770,52 @@ dialog.addEventListener('change', (event) => {
   }
 });
 
+dialog.addEventListener('toggle', (event) => {
+  const picker = event.target;
+  if (!picker.matches('.date-picker[open]')) return;
+  dialogContent.querySelectorAll('.date-picker[open]').forEach((other) => {
+    if (other !== picker) other.open = false;
+  });
+  const selected = picker.previousElementSibling.value;
+  renderCalendar(picker, selected ? new Date(`${selected}T00:00:00`) : ledgerDay());
+  picker.scrollIntoView({ block: 'nearest' });
+}, true);
+
+dialog.addEventListener('click', (event) => {
+  const button = event.target.closest('.date-panel button');
+  if (!button) return;
+  const picker = button.closest('.date-picker');
+  if (!button.hasAttribute('data-month')) {
+    selectCalendarDate(picker, button.dataset.day ?? button.dataset.setDate);
+    return;
+  }
+  const active = picker.querySelector('[data-day][tabindex="0"]');
+  const date = new Date(`${active.dataset.day}T00:00:00`);
+  date.setMonth(date.getMonth() + Number(button.dataset.month), 1);
+  renderCalendar(picker, date);
+  const next = picker.querySelector(`[data-month="${button.dataset.month}"]:not(:disabled)`);
+  (next || picker.querySelector('[data-day][tabindex="0"]')).focus();
+});
+
+dialog.addEventListener('keydown', (event) => {
+  const picker = event.target.closest('.date-picker[open]');
+  if (!picker) return;
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    picker.open = false;
+    picker.querySelector('summary').focus();
+    return;
+  }
+  const day = event.target.dataset.day;
+  const offset = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[event.key];
+  if (!day || !offset) return;
+  event.preventDefault();
+  const date = new Date(`${day}T00:00:00`);
+  date.setDate(date.getDate() + offset);
+  if (date.getFullYear() < 1 || date.getFullYear() > 9999) return;
+  renderCalendar(picker, date, true);
+});
+
 dialog.addEventListener('cancel', (event) => {
   if (dialog.querySelector('form[data-busy]')) event.preventDefault();
   else if (unsavedForm()) {
@@ -3915,18 +3835,9 @@ dialog.addEventListener('click', (event) => {
   if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) requestClose();
 });
 
-// Browser Back should follow the same rules as the close button, even during a save.
-window.addEventListener('popstate', () => {
-  if (!dialog.open || history.state?.shopDialog || !isWorkspaceRoute()) return;
-  requestClose();
-  if (dialog.open) history.pushState({ shopDialog: true }, '');
-});
-
 dialog.addEventListener('close', () => {
   // Close events arrive on a later frame. Do not steal focus from a new action.
   if (dialog.open) return;
-  if (history.state?.shopDialog) history.back();
-  discardNext = null;
   stagedImport = '';
   if (dialogContent.querySelector('.walkthrough')) rememberWalkthrough();
   if (document.activeElement !== document.body && !dialog.contains(document.activeElement)) return;
@@ -4032,9 +3943,19 @@ dialog.addEventListener('keydown', (event) => {
   event.preventDefault();
   next.focus();
 });
+// The bottom bar steps out of the way while you read down a page and returns when you scroll back.
+let lastScroll = 0;
+window.addEventListener('scroll', () => {
+  const root = document.documentElement;
+  root.classList.toggle('scrolled', scrollY > 24);
+  if (Math.abs(scrollY - lastScroll) < 8 && scrollY > 40) return;
+  root.classList.toggle('dock-away', scrollY > lastScroll && scrollY > 120 && innerHeight + scrollY < root.scrollHeight - 40);
+  lastScroll = scrollY;
+}, { passive: true });
+
 window.addEventListener('hashchange', () => {
   takeResetLink();
-  byId('main').scrollTop = 0;
+  document.documentElement.classList.remove('dock-away');
   // Leaving the close-day screen forgets the chosen day, so it opens on today next time.
   if (!location.hash.startsWith('#closing')) closingDay = '';
   if (publicHashes.has(location.hash) || ['#signup', '#login'].includes(location.hash) || !welcome.hidden) {
@@ -4276,7 +4197,7 @@ if (pwaEnabled && navigator.onLine && !byId('settings-view') && launchUrl.search
     };
     const pick = (name) => { input.value = name; input.dispatchEvent(new Event('input', { bubbles: true })); hide(); input.focus({ preventScroll: true }); };
     input.addEventListener('input', show);
-    input.addEventListener('focus', () => { if (!input.hasAttribute('aria-invalid')) show(); });
+    input.addEventListener('focus', show);
     input.addEventListener('blur', () => setTimeout(hide, 120));
     input.addEventListener('keydown', (event) => {
       if (list.hidden) { if (event.key === 'ArrowDown') { show(); event.preventDefault(); } return; }
