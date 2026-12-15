@@ -184,7 +184,7 @@ async function api(path, options = {}) {
   if (response.status === 413) throw new Error('The selected file is too large.');
   if (!response.ok) {
     const body = await response.json().catch(() => ({}));
-    throw new Error(typeof body.detail === 'string' ? body.detail : 'Kwanja could not complete this request.');
+    throw Object.assign(new Error(typeof body.detail === 'string' ? body.detail : 'Kwanja could not complete this request.'), { status: response.status });
   }
   return response;
 }
@@ -213,6 +213,11 @@ async function submitToApi(form, path, payload, idempotent = true) {
   const data = JSON.stringify(payload);
   const headers = { 'Content-Type': 'application/json' };
   if (idempotent) {
+    if (form.dataset.unsure && form.dataset.unsure !== data) {
+      delete form.dataset.unsure;
+      showError(form, 'The last try may have been saved. Check Activity first. Tap Save again only if it is not there.');
+      return null;
+    }
     if (form.dataset.payload !== data) {
       form.dataset.payload = data;
       form.dataset.requestKey = crypto.randomUUID();
@@ -222,14 +227,19 @@ async function submitToApi(form, path, payload, idempotent = true) {
   form.dataset.busy = 'true';
   const buttons = [...form.querySelectorAll('button:not(:disabled)'), dialog.querySelector('[data-action="close"]')];
   buttons.forEach((button) => { button.disabled = true; });
+  form.inert = true;
   try {
     const response = await api(path, { method: 'POST', headers, body: data });
+    delete form.dataset.unsure;
     return response.status === 204 ? true : await response.json();
   } catch (error) {
+    // No answer, or a server fault, leaves it unknown whether the record was made.
+    if (idempotent && (error instanceof TypeError || error.status >= 500)) form.dataset.unsure = data;
     showError(form, error.message === 'Failed to fetch' ? 'Connection lost. Try again when you are back online.' : error.message);
     return null;
   } finally {
     delete form.dataset.busy;
+    form.inert = false;
     buttons.forEach((button) => { button.disabled = false; });
   }
 }
@@ -878,7 +888,7 @@ function showDetail(entry) {
 
 // Show what the typed amount leaves owing, and warn as soon as it is too much.
 function updatePay(form) {
-  const value = form.elements.amount.value.replace(/[,\s]/g, '');
+  const value = plainAmount(form.elements.amount.value);
   const over = amountToCents(value) > outstanding(activeEntry);
   const note = form.querySelector('.pay-left');
   note.textContent = leftAfter(value);
@@ -908,7 +918,9 @@ function showPayment(amount = '', reference = '') {
     <div class="pay-to">${avatar(entry.contact)}<span><strong>${escape(entry.contact)}</strong><small>${escape(entry.job_reference || t(directions[entry.direction]))}</small></span></div>
     ${amountField(String(amount))}
     <p class="pay-left${amountToCents(String(amount)) > remaining ? ' over' : ''}" aria-live="polite">${leftAfter(amount)}</p>
-    <div class="pay-balance"><span class="pay-balance-icon">${icon('wallet')}</span><span><strong>${t('Balance')}</strong><small>${money(remaining)}</small></span><button type="button" data-action="chip" data-amount="${remaining / 100}">${t('Pay full')}</button></div>
+    <div class="pay-balance"><span class="pay-balance-icon">${icon('wallet')}</span><span><strong>${t('Balance')}</strong><small>${money(remaining)}</small></span>${document.documentElement.classList.contains('hide-amounts')
+      ? html`<button type="button" data-action="pay-reveal" data-amount="${remaining / 100}">Show amounts</button>`
+      : html`<button type="button" data-action="chip" data-amount="${remaining / 100}">${t('Pay full')}</button>`}</div>
     ${financeReady ? choices('Payment method', 'method', payMethods, reference ? 'mpesa' : '') : ''}
     <div class="pay-links"><button type="button" data-action="sms">${mpesaLogo}${t('Paste M-Pesa SMS')}</button><button type="button" data-action="back">${t('Back')}</button></div>
     <details class="ref"><summary>${t('Add M-Pesa reference')}</summary>${field('Reference', html`<input name="reference" maxlength="40" value="${escape(reference)}" placeholder="e.g. confirmation code">`)}</details>
@@ -935,6 +947,12 @@ function reminderMessage(entry, business) {
 }
 
 function showReminder() {
+  if (document.documentElement.classList.contains('hide-amounts')) {
+    showDialog(t('Send a reminder'), html`<p class="help">Amounts are hidden. Show them to check the message before you send it.</p>
+      <button class="button primary" type="button" data-action="remind-reveal">Show amounts</button>
+      <button class="link" type="button" data-action="back">Back</button>`, null, 'float');
+    return;
+  }
   const entry = activeEntry;
   const message = reminderMessage(entry, businessName);
   showDialog(t('Send a reminder'), html`<form class="form" data-form="reminder">
@@ -1224,11 +1242,12 @@ function showExport() {
   const query = searchText(byId('search').value);
   const count = ledgerResults(filter, query).length;
   const preferCurrent = count > 0 && (query || filter !== 'all' || (apiMode && !navigator.onLine));
+  const narrowed = Boolean(query) || filter !== 'all';
   showDialog(t('Export CSV'), html`<form class="form" data-form="export">
     <fieldset class="export-options">
       <legend class="sr-only">Which entries to export</legend>
       <label class="export-option">
-        <input type="radio" name="scope" value="full"${preferCurrent ? '' : ' checked'}>
+        <input type="radio" name="scope" value="full"${preferCurrent || (narrowed && !count) ? '' : ' checked'}>
         <span><strong>Full ledger</strong><small>${t('Every entry in your shop ledger.')}${apiMode ? ' ' + t('Requires a connection.') : ''}</small></span>
       </label>
       <label class="export-option">
@@ -1259,6 +1278,7 @@ function ledgerCsv(entriesToExport) {
 }
 
 async function exportLedger(form, values) {
+  if (!values.scope) return showError(form, 'Choose what to export.');
   if (values.scope === 'current') {
     const rows = ledgerResults(route().filter, searchText(byId('search').value));
     if (!rows.length) {
@@ -1360,7 +1380,13 @@ const categoryField = (legend, [main, more]) => html`<div class="categories">
     <div data-show="category=Other" hidden>${textInput('custom', 'Your category', '', 'maxlength="40"')}</div>
   </div>`;
 const formEnd = (label) => html`<p class="form-error" role="alert" hidden></p><button class="button primary" type="submit">${label}</button>`;
-const typedCents = (value) => amountToCents(String(value || '').replace(/[,\s]/g, ''));
+// "1,500" is fifteen hundred. "1,50" is a typing mistake, never one hundred and fifty.
+const plainAmount = (value) => {
+  const text = String(value || '').trim();
+  return /^\d{1,3}([,\s]\d{3})+(\.\d*)?$/.test(text) ? text.replace(/[,\s]/g, '') : text;
+};
+const typedCents = (value) => amountToCents(plainAmount(value));
+const amountHint = (value) => (String(value || '').trim() ? 'Check the amount. Type it like 1500 or 1,500.50.' : 'Enter the amount.');
 
 function showQuickAdd() {
   if (!apiReady) return;
@@ -1439,7 +1465,7 @@ function showTransfer() {
 async function submitTransfer(form, values) {
   const cents = typedCents(values.amount);
   const charge = (values.charge || '').trim() ? typedCents(values.charge) : 0;
-  if (!cents) return showError(form, 'Enter the amount.');
+  if (!cents) return showError(form, amountHint(values.amount));
   if (!values.source || !values.target) return showError(form, 'Choose where it came from and where it went.');
   if (values.source === values.target) return showError(form, 'Choose two different places.');
   if ((values.charge || '').trim() && !charge) return showError(form, 'Check the charge.');
@@ -1474,19 +1500,30 @@ function pickSmsDebt() {
   showDialog('Which balance?', open.length ? html`<div class="search-results">${open.map((entry) => entryRow(entry).replace('data-action="detail"', 'data-action="sms-pay"')).join('')}</div>` : empty('No open balance is large enough for this payment.'));
 }
 
-async function refreshAfterMoney(message) {
-  dialog.close();
+let staleMoney = '';
+
+async function reloadMoney(message) {
+  const status = byId('connection-status');
   try {
     saveLedger(await (await api('/entries')).json(), message);
     byId('toast').classList.add('done');
+    if (staleMoney) status.hidden = true;
+    staleMoney = '';
   } catch {
-    notify('Saved. Reload to see the latest balances.');
+    staleMoney = message;
+    status.innerHTML = '<span>Saved, but these totals are out of date.</span> <button class="button" type="button" data-action="refresh-money">Update</button>';
+    status.hidden = false;
   }
+}
+
+async function refreshAfterMoney(message) {
+  dialog.close();
+  await reloadMoney(message);
 }
 
 async function submitSale(form, values) {
   const cents = typedCents(values.amount);
-  if (!cents) return showError(form, 'Enter the amount.');
+  if (!cents) return showError(form, amountHint(values.amount));
   const category = values.category === 'Other' ? (values.custom || '').trim() || 'Other' : values.category;
   if (!values.category) return showError(form, 'Choose what it was.');
   const paid = values.paid === 'later' ? 0 : values.paid === 'part' ? typedCents(values.part) : cents;
@@ -1497,6 +1534,11 @@ async function submitSale(form, values) {
   if (paid) {
     if (!values.method) return showError(form, 'Choose how it was paid.');
     if (values.method === 'mixed') {
+      const unread = payMethods.find(([method]) => {
+        const typed = (values[`split_${method}`] || '').trim();
+        return typed && !typedCents(typed) && !/^0+(\.0{0,2})?$/.test(typed);
+      });
+      if (unread) return showError(form, `Check the ${unread[1]} amount.`);
       payments = payMethods.map(([method]) => ({ method, cents: typedCents(values[`split_${method}`]) })).filter((part) => part.cents);
       if (payments.reduce((sum, part) => sum + part.cents, 0) !== paid) return showError(form, `The parts must add up to ${money(paid)}.`);
     } else {
@@ -1505,6 +1547,8 @@ async function submitSale(form, values) {
     const mpesa = payments.find((part) => part.method === 'mpesa');
     if (code && !mpesa) return showError(form, 'An M-Pesa code needs an M-Pesa payment.');
     if (code) Object.assign(mpesa, { reference: code, source });
+  } else if (code) {
+    return showError(form, 'Nothing is paid yet, so clear the M-Pesa code.');
   }
   if (paid < cents && !values.contact.trim()) return showError(form, 'Add the customer’s name for the unpaid balance.');
   const saved = await submitToApi(form, '/sales', {
@@ -1519,7 +1563,7 @@ async function submitSale(form, values) {
 
 async function submitExpense(form, values) {
   const cents = typedCents(values.amount);
-  if (!cents) return showError(form, 'Enter the amount.');
+  if (!cents) return showError(form, amountHint(values.amount));
   const category = values.category === 'Other' ? (values.custom || '').trim() || 'Other' : values.category;
   if (!values.category) return showError(form, 'Choose what it was for.');
   if (!values.method) return showError(form, 'Choose how it was paid.');
@@ -1837,16 +1881,31 @@ function slipPdf(canvas) {
 }
 
 let slipPicture = null;
+let slipDraw = 0;
 let slipReturn = null;
+
+const slipButtons = () => dialogContent.querySelectorAll('[data-action="slip-share"], [data-action="slip-download"]');
+
+function holdSlip() {
+  slipPicture = null;
+  slipButtons().forEach((button) => { button.disabled = true; });
+  return (slipDraw += 1);
+}
 
 async function refreshSlip() {
   const canvas = dialogContent.querySelector('.slip-canvas');
   if (!canvas) return;
+  const draw = holdSlip();
   await Promise.all([500, 600, 700].map((weight) => document.fonts.load(`${weight} 30px "DM Sans"`)));
+  if (draw !== slipDraw) return;
   drawSlip(canvas);
-  slipPicture = null;
+  if (slip.waiting) return;
   // Made ahead of time: sharing must start straight from the tap.
-  canvas.toBlob((blob) => { slipPicture = blob; }, 'image/png');
+  canvas.toBlob((blob) => {
+    if (draw !== slipDraw || !blob) return;
+    slipPicture = blob;
+    slipButtons().forEach((button) => { button.disabled = false; });
+  }, 'image/png');
 }
 
 async function prepareSlip(print) {
@@ -1864,6 +1923,7 @@ async function prepareSlip(print) {
     await picture.decode().then(() => { shopLogo = picture; }, () => {});
   }
   if (slip !== mine) return;
+  mine.waiting = false;
   await refreshSlip();
   const printer = dialogContent.querySelector('.printer-wrap');
   if (!printer) return;
@@ -1878,6 +1938,8 @@ async function prepareSlip(print) {
 
 function showSlip(data, goBack, print = false) {
   slip = data;
+  slip.waiting = true;
+  holdSlip();
   slipReturn = goBack;
   slip.powered = readSetting('kwanja-receipt-powered') !== 'no';
   const back = '<button class="link" type="button" data-action="slip-back">Back</button>';
@@ -1893,8 +1955,8 @@ function showSlip(data, goBack, print = false) {
     ${slip.invoice ? (balance ? '<button class="button" type="button" data-action="invoice-pay">Record payment</button>' : '') : html`<label class="field"><span>What it was for</span><input id="slip-service" maxlength="80" value="${escape(slip.service)}"></label>`}
     <button class="button" type="button" data-action="slip-business">${shop.saved ? 'Edit business profile' : 'Add your business profile'}</button>
     <label class="check"><input type="checkbox" id="slip-powered"${slip.powered ? ' checked' : ''}><span>Show “Powered by Kwanja”</span></label>
-    <div class="form-foot"><button class="button primary" type="button" data-action="slip-share">${icon('whatsapp')}Share on WhatsApp</button>
-      <button class="button" type="button" data-action="slip-download">Download PDF</button>${back}</div>
+    <div class="form-foot"><button class="button primary" type="button" data-action="slip-share" disabled>${icon('whatsapp')}Share on WhatsApp</button>
+      <button class="button" type="button" data-action="slip-download" disabled>Download PDF</button>${back}</div>
   </div>`, null, 'float');
   prepareSlip(print);
 }
@@ -1992,7 +2054,7 @@ async function saveInvoice(form, create) {
   }
   const issued = await submitToApi(form, `/invoices/${invoiceDraftId}/issue`, {}, false);
   if (!issued) return problem();
-  try { saveLedger(await (await api('/entries')).json(), 'Invoice created.'); } catch { /* The invoice is saved; balances refresh on reload. */ }
+  await reloadMoney('Invoice created.');
   showInvoice(issued, true);
 }
 
@@ -2705,6 +2767,7 @@ const clickActions = {
   'slip-reveal': () => { togglePrivacy(); showSlip(slip, slipReturn); },
   'slip-share': shareSlip,
   'slip-download': () => {
+    if (!slipPicture) return notify('The receipt is still being prepared.');
     const canvas = dialogContent.querySelector('.slip-canvas');
     downloadCsv(slipPdf(canvas), `${receiptNumber()}.pdf`, 'Receipt downloaded.');
   },
@@ -2784,6 +2847,9 @@ const clickActions = {
   copy: copyReminder,
   privacy: togglePrivacy,
   chip: (button) => setPayAmount(button.dataset.amount),
+  'pay-reveal': (button) => { togglePrivacy(); button.dataset.action = 'chip'; button.textContent = t('Pay full'); },
+  'remind-reveal': () => { togglePrivacy(); showReminder(); },
+  'refresh-money': () => reloadMoney(staleMoney || 'Up to date.'),
   call: callContact,
   'phone-contacts': chooseFromPhone,
   remind: (button) => { activeEntry = entries.find((entry) => entry.id === button.dataset.entry); showReminder(); },
@@ -3924,6 +3990,7 @@ window.addEventListener('offline', updateOfflineStatus);
 window.addEventListener('online', () => {
   updateOfflineStatus();
   if (apiMode && authMode === 'unavailable') bootApi();
+  else if (staleMoney) reloadMoney(staleMoney);
 });
 const launchUrl = new URL(location.href);
 if (pwaEnabled && navigator.onLine && !byId('settings-view') && launchUrl.searchParams.get('kwanja-refresh') !== 'preferences') {

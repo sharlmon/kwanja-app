@@ -2,10 +2,10 @@
 
 // The Pages build fills in the exact URLs shipped with this release.
 const cachePrefix = `kwanja-shell:${self.registration.scope}:`;
-const cacheName = cachePrefix + '593f2377b97943c6';
-const shellUrls = new Set(["apple-touch-icon.png", "boot.57d6551266a1ce0a.js", "brands/about-shop.jpg", "brands/mpesa.svg", "config.319fb3339b584c6a.js", "email-logo.png", "fonts/dm-sans-latin.woff2", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "index.5b3571b6e87c0007.html", "ledger.25127e36e215d9b7.js", "ledger.5aa50303b6244826.css", "logo/kwanja-lockup-mono-black.svg", "logo/kwanja-lockup-mono-white.svg", "logo/kwanja-lockup-reverse.svg", "logo/kwanja-lockup.svg", "logo/kwanja-mark.svg", "logo/kwanja-symbol.svg", "logo/kwanja-wordmark-mono.svg", "logo/kwanja-wordmark.svg", "manifest.webmanifest", "og-image.png", "public.624b467b60360f72.css"].map((path) => new URL(path, self.registration.scope).href));
+const cacheName = cachePrefix + '2ad5929fca79d431';
+const shellUrls = new Set(["apple-touch-icon.png", "boot.57d6551266a1ce0a.js", "brands/about-shop.jpg", "brands/mpesa.svg", "config.319fb3339b584c6a.js", "email-logo.png", "fonts/dm-sans-latin.woff2", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "index.bc77809c4ab4da1f.html", "ledger.5aa50303b6244826.css", "ledger.76189ce0cec7f14f.js", "logo/kwanja-lockup-mono-black.svg", "logo/kwanja-lockup-mono-white.svg", "logo/kwanja-lockup-reverse.svg", "logo/kwanja-lockup.svg", "logo/kwanja-mark.svg", "logo/kwanja-symbol.svg", "logo/kwanja-wordmark-mono.svg", "logo/kwanja-wordmark.svg", "manifest.webmanifest", "og-image.png", "public.624b467b60360f72.css"].map((path) => new URL(path, self.registration.scope).href));
 const indexUrl = new URL('index.html', self.registration.scope).href;
-const offlineIndex = new URL('index.5b3571b6e87c0007.html', self.registration.scope).href;
+const offlineIndex = new URL('index.bc77809c4ab4da1f.html', self.registration.scope).href;
 
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
