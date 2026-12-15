@@ -680,6 +680,9 @@ button.money-row:last-child { border-bottom: 0; }
 
 dialog.float { width: min(calc(100% - 24px), 480px); max-height: calc(var(--visible-height, 100dvh) - 24px); margin: auto; padding: 0 18px; border-radius: 28px; box-shadow: 0 30px 70px -20px rgba(17, 26, 51, .45); scroll-padding-block: 76px 130px; }
 dialog.float[open] { animation: float-in .24s var(--ease); }
+/* With the keyboard up, sit at the top of what is still visible and let the buttons scroll with the form. */
+html.typing dialog:not(.drawer, .plus-menu) { margin-top: calc(var(--visible-top, 0px) + 8px); margin-bottom: auto; max-height: calc(var(--visible-height) - 16px); scroll-padding-block: 76px 16px; }
+html.typing dialog.float .form-foot { position: static; }
 dialog.float::before, dialog.plus-menu::before { display: none; }
 dialog.float .dialog-heading { top: 0; padding-top: 12px; }
 dialog.float .form-foot { position: sticky; z-index: 1; bottom: 0; display: grid; gap: 8px; margin: 0 -18px; padding: 10px 18px 16px; border-top: 1px solid var(--line); background: var(--white); }

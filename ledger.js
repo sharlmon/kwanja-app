@@ -1589,24 +1589,43 @@ function slipText() {
     balance ? `Balance due: ${kesAlways(balance)}` : 'Fully paid', balance && shop.pay_to && `How to pay: ${shop.pay_to}`, shop.terms, 'Thank you for your business.'].filter(Boolean).join('\n');
 }
 
+// Drawn as the duplicate book on a shop counter: printed in blue, filled in black, numbered and stamped in red.
+const slipSlab = 'Rockwell, "Zilla Slab", "Roboto Slab", Georgia, serif';
+const slipTyped = '"Courier Prime", "Courier New", Courier, monospace';
+
 function drawSlip(canvas) {
   const width = 720;
-  const pad = 52;
+  const left = 34;
+  const right = width - 34;
+  const blue = '#1f3a7a';
+  const red = '#b3261e';
+  const ink = '#15161a';
+  const faint = '#9fb0d8';
+  const paperColour = '#fdfcf7';
   const { rows, balance } = slipRows();
-  const family = '"DM Sans", system-ui, sans-serif';
-  const ink = '#111a33';
-  const muted = '#606068';
-  const facts = (slip.invoice
-    ? [['Invoice no.', receiptNumber()], ['Bill to', slip.customer], ['Date', slipDate(slip.date)], ['Pay by', slip.invoice.due && slipDate(slip.invoice.due)]]
-    : [['Receipt no.', receiptNumber()], ['Customer', slip.customer], ['Date', slipDate(slip.date)], ['Paid by', slip.method]]).filter(([, value]) => value);
-  const contacts = [shop.phone, shop.email].filter(Boolean).join('  ·  ');
-  const initials = (businessName || 'K').trim().split(/\s+/).slice(0, 2).map((word) => [...word][0]).join('').toUpperCase();
+  const number = receiptNumber().replace(/^(INV|RCT)-/, '');
+  // Qty, particulars, price of one, shillings, cents.
+  const cols = [left, left + 54, left + 356, left + 484, right - 46, right];
+  const items = slip.invoice
+    ? slip.invoice.lines.map((line) => ({ name: line.name, qty: line.qty, each: line.cents, cents: line.qty * line.cents }))
+    : slip.service ? [{ name: slip.service, cents: slip.total }] : [];
+  const shillings = (cents) => formatAmount(cents - (cents % 100));
+  const cents = (value) => String(value % 100).padStart(2, '0');
   let context = canvas.getContext('2d');
   // Two passes: the first measures the height, the second draws.
   const paint = (draw) => {
-    let y = 64;
-    const font = (size, weight = 500) => { context.font = `${weight} ${size}px ${family}`; };
-    const wrap = (value, maxWidth) => {
+    let y = 40;
+    const font = (size, weight, family) => { context.font = `${weight} ${size}px ${family}`; };
+    const measure = (value, size, weight = 400, family = slipSlab) => { font(size, weight, family); return context.measureText(value).width; };
+    const text = (value, x, at, size, weight, family, colour, align = 'left', max = undefined) => {
+      if (!draw) return;
+      font(size, weight, family);
+      context.fillStyle = colour;
+      context.textAlign = align;
+      context.fillText(value, x, at, max);
+    };
+    const wrap = (value, maxWidth, size, weight = 400, family = slipSlab) => {
+      font(size, weight, family);
       const lines = [''];
       for (const word of String(value).split(/\s+/)) {
         const next = lines.at(-1) ? `${lines.at(-1)} ${word}` : word;
@@ -1626,149 +1645,159 @@ function drawSlip(canvas) {
       }
       return lines;
     };
-    const text = (value, x, size, weight, color, align = 'left') => {
+    const rule = (x1, y1, x2, y2, colour = blue, weight = 2, dash = []) => {
       if (!draw) return;
-      font(size, weight);
-      context.fillStyle = color;
-      context.textAlign = align;
-      context.fillText(value, x, y);
+      context.strokeStyle = colour;
+      context.lineWidth = weight;
+      context.setLineDash(dash);
+      context.beginPath();
+      context.moveTo(x1, y1);
+      context.lineTo(x2, y2);
+      context.stroke();
+      context.setLineDash([]);
     };
-    const centred = (value, size, weight, color, gap = 10) => {
-      font(size, weight);
-      for (const line of wrap(value, width - pad * 2)) {
+    const centred = (value, size, weight, gap = 8) => {
+      for (const part of wrap(value, right - left, size, weight)) {
         y += size;
-        text(line, width / 2, size, weight, color, 'center');
+        text(part, width / 2, y, size, weight, slipSlab, blue, 'center');
         y += gap;
       }
     };
-    const tear = () => {
-      y += 24;
-      if (draw) {
-        context.strokeStyle = '#c9cbd4';
-        context.lineWidth = 3;
-        context.setLineDash([10, 12]);
-        context.beginPath();
-        context.moveTo(34, y);
-        context.lineTo(width - 34, y);
-        context.stroke();
-        context.setLineDash([]);
-        context.fillStyle = '#eef0f6';
-        for (const x of [0, width]) { context.beginPath(); context.arc(x, y, 22, 0, Math.PI * 2); context.fill(); }
-      }
-      y += 26;
-    };
-    const line = (label, value, strong = false, color = ink) => {
-      const size = strong ? 34 : 27;
-      font(size, strong ? 700 : 600);
-      const amountLed = value.startsWith('KES ') && label.length > 14;
-      const labels = amountLed ? (font(26, 600), wrap(label, width - pad * 2 - 230)) : [label];
-      font(size, strong ? 700 : 600);
-      const lines = wrap(value, width - pad * 2 - 230);
-      y += size;
-      const top = y;
-      labels.forEach((part, index) => { if (index) y += 33; text(part, pad, 26, strong ? 700 : amountLed ? 600 : 500, strong ? color : amountLed ? ink : muted); });
-      const bottom = y;
-      y = top;
-      lines.forEach((part, index) => {
-        if (index) y += size + 6;
-        text(part, width - pad, size, strong ? 700 : 600, color, 'right');
+    // A printed label with its entry on a dotted line, wrapping onto more lines when it has to.
+    const filled = (label, value, from, to) => {
+      text(label, from, y, 21, 400, slipSlab, blue);
+      const start = from + measure(label, 21) + 10;
+      wrap(value || '', to - start - 12, 26, 700, slipTyped).forEach((part, index) => {
+        if (index) y += 36;
+        rule(start, y + 7, to, y + 7, blue, 1.5, [2, 5]);
+        text(part, start + 8, y, 26, 700, slipTyped, ink);
       });
-      y = Math.max(y, bottom) + 20;
     };
-    // The shop, on a navy band.
-    font(40, 700);
-    const nameLines = wrap(businessName, width - pad * 2).length;
-    const extra = [shop.tagline, shop.location, contacts].filter(Boolean).reduce((count, value) => { font(23); return count + wrap(value, width - pad * 2).length; }, 0);
-    const band = 188 + nameLines * 50 + extra * 33;
+    // The torn edge of the book.
     if (draw) {
-      context.fillStyle = ink;
-      context.fillRect(0, 0, width, band);
-      context.save();
-      if (shopLogo) {
-        // Never cropped: the tile is as wide as the logo needs, so square, wide and tall ones all fit whole.
-        const scale = Math.min(240 / shopLogo.width, 92 / shopLogo.height);
-        const logoWidth = shopLogo.width * scale;
-        const logoHeight = shopLogo.height * scale;
-        const tile = Math.max(108, logoWidth + 16);
-        context.beginPath();
-        context.roundRect(width / 2 - tile / 2, 36, tile, 108, 24);
-        context.fillStyle = '#ffffff';
-        context.fill();
-        context.beginPath();
-        context.roundRect(width / 2 - logoWidth / 2, 90 - logoHeight / 2, logoWidth, logoHeight, 16);
-        context.clip();
-        context.drawImage(shopLogo, width / 2 - logoWidth / 2, 90 - logoHeight / 2, logoWidth, logoHeight);
-      } else {
-        context.beginPath();
-        context.arc(width / 2, 92, 48, 0, Math.PI * 2);
-        context.fillStyle = '#ff6a26';
-        context.fill();
-        context.fillStyle = '#16171c';
-        context.textAlign = 'center';
-        font(40, 700);
-        context.fillText(initials, width / 2, 106);
+      context.fillStyle = '#d9dce3';
+      for (let x = 16; x < width; x += 26) { context.beginPath(); context.arc(x, 0, 6, 0, Math.PI * 2); context.fill(); }
+    }
+    // The shop.
+    if (shopLogo) {
+      // Never cropped: scaled to fit whole, whether square, wide or tall.
+      const scale = Math.min(260 / shopLogo.width, 110 / shopLogo.height);
+      const logoWidth = shopLogo.width * scale;
+      const logoHeight = shopLogo.height * scale;
+      if (draw) context.drawImage(shopLogo, width / 2 - logoWidth / 2, y, logoWidth, logoHeight);
+      y += logoHeight + 6;
+    }
+    centred(businessName.toUpperCase(), 44, 700);
+    y += 4;
+    if (shop.tagline) centred(shop.tagline, 23, 400);
+    if (shop.location) centred(shop.location, 22, 400);
+    const contacts = [shop.phone && `Tel: ${shop.phone}`, shop.email].filter(Boolean).join('   ');
+    if (contacts) centred(contacts, 22, 400);
+    if (shop.kra_pin) centred(`KRA PIN ${shop.kra_pin}`, 20, 400);
+    y += 12;
+    rule(left, y, right, y, blue, 4);
+    rule(left, y + 7, right, y + 7, blue, 1.5);
+    // What it is, and its number.
+    y += 58;
+    text(slip.invoice ? 'INVOICE' : 'RECEIPT', left, y, 34, 700, slipSlab, blue);
+    text(number, right, y, 36, 700, slipTyped, red, 'right');
+    text('No.', right - measure(number, 36, 700, slipTyped) - 12, y, 24, 700, slipSlab, blue, 'right');
+    y += 52;
+    filled('M/s', slip.customer, left, right);
+    y += 46;
+    const second = slip.invoice
+      ? slip.invoice.due && ['Pay by', slipDate(slip.invoice.due)]
+      : slip.method && ['Paid by', slip.method];
+    if (second && measure(second[1], 26, 700, slipTyped) < right - 402 - measure(second[0], 21) - 22) {
+      filled('Date', slipDate(slip.date), left, 390);
+      filled(second[0], second[1], 402, right);
+    } else {
+      filled('Date', slipDate(slip.date), left, second ? right : 390);
+      if (second) { y += 46; filled(second[0], second[1], left, right); }
+    }
+    // The ruled table.
+    y += 30;
+    const top = y;
+    if (draw) { context.fillStyle = '#e9edf8'; context.fillRect(left, y, right - left, 42); }
+    ['Qty', 'Particulars', '@', 'KSh', 'cts'].forEach((label, index) => text(label, (cols[index] + cols[index + 1]) / 2, y + 29, 21, 700, slipSlab, blue, 'center'));
+    y += 42;
+    // Short bills still look like a page from the book, with room for the stamp.
+    for (let index = 0; index < Math.max(items.length + 3, 6); index += 1) {
+      rule(left, y, right, y, faint, 1.5);
+      const item = items[index];
+      const names = item ? wrap(item.name, cols[2] - cols[1] - 16, 23, 700, slipTyped) : [];
+      if (item) {
+        if (item.qty) text(String(item.qty), (cols[0] + cols[1]) / 2, y + 34, 25, 700, slipTyped, ink, 'center', cols[1] - cols[0] - 8);
+        names.forEach((part, at) => text(part, cols[1] + 8, y + 33 + at * 30, 23, 700, slipTyped, ink));
+        if (item.each !== undefined) text(formatAmount(item.each), cols[3] - 8, y + 34, 24, 700, slipTyped, ink, 'right', cols[3] - cols[2] - 14);
+        text(shillings(item.cents), cols[4] - 8, y + 34, 25, 700, slipTyped, ink, 'right', cols[4] - cols[3] - 14);
+        text(cents(item.cents), (cols[4] + cols[5]) / 2, y + 34, 21, 700, slipTyped, ink, 'center');
       }
+      y += 50 + Math.max(names.length - 1, 0) * 30;
+    }
+    const foot = y;
+    [...rows, ['Balance', balance]].forEach(([label, value]) => {
+      rule(cols[1], y, right, y, blue, 2);
+      const colour = label === 'Balance' && value ? red : ink;
+      text(label.toUpperCase(), cols[3] - 12, y + 35, 21, 700, slipSlab, blue, 'right', cols[3] - cols[1] - 20);
+      text(shillings(value), cols[4] - 8, y + 36, 28, 700, slipTyped, colour, 'right', cols[4] - cols[3] - 12);
+      text(cents(value), (cols[4] + cols[5]) / 2, y + 36, 21, 700, slipTyped, colour, 'center');
+      y += 52;
+    });
+    rule(cols[1], y, right, y, blue, 4);
+    rule(left, top, right, top);
+    rule(left, foot, right, foot);
+    rule(cols[0], top, cols[0], foot);
+    rule(cols[1], top, cols[1], y);
+    rule(cols[2], top, cols[2], foot);
+    rule(cols[3], top, cols[3], y);
+    rule(cols[4], top, cols[4], y);
+    rule(cols[5], top, cols[5], y);
+    // The rubber stamp says only what the ledger says.
+    if (draw) {
+      const title = balance ? 'BALANCE DUE' : 'PAID';
+      const under = balance ? `KSh ${formatAmount(balance)}` : slipDate(slip.date).toUpperCase();
+      const colour = balance ? red : '#1d6b45';
+      const half = Math.max(measure(title, 38, 700) / 2 + 26, measure(under, 18, 700) / 2 + 24, 112);
+      context.save();
+      context.translate(cols[1] + 160, foot - 66);
+      context.rotate(-0.12);
+      context.globalAlpha = 0.82;
+      context.strokeStyle = colour;
+      context.lineWidth = 5;
+      context.strokeRect(-half, -44, half * 2, 88);
+      context.lineWidth = 2;
+      context.strokeRect(-half + 8, -36, half * 2 - 16, 72);
+      text(title, 0, 6, 38, 700, slipSlab, colour, 'center');
+      text(under, 0, 29, 18, 700, slipSlab, colour, 'center');
       context.restore();
     }
-    y = 158;
-    centred(businessName, 40, 700, '#ffffff');
-    if (shop.tagline) centred(shop.tagline, 23, 600, '#7ce5bd');
-    if (shop.location) centred(shop.location, 23, 500, '#c5cce2');
-    if (contacts) centred(contacts, 23, 500, '#c5cce2');
-    y = band + 30;
-    if (shop.kra_pin) centred(`KRA PIN ${shop.kra_pin}`, 21, 500, muted);
-    centred(slip.invoice ? 'INVOICE' : 'RECEIPT', 25, 700, slip.invoice ? '#2455c3' : '#0f7a52');
-    y += 6;
-    centred(slip.invoice ? (balance ? 'Amount due' : 'Paid in full') : slip.now > 0 ? 'Payment received' : balance ? 'Amount due' : 'Paid in full', 28, 600, muted);
-    const headline = kesAlways(slip.invoice ? balance || slip.total : slip.now || balance || slip.paid);
-    let size = 76;
-    font(size, 700);
-    while (context.measureText(headline).width > width - pad * 2 && size > 34) { size -= 4; font(size, 700); }
-    centred(headline, size, 700, ink);
-    tear();
-    facts.forEach(([label, value]) => line(label, value));
-    tear();
-    if (slip.invoice) {
-      slip.invoice.lines.forEach((item) => line(item.qty > 1 ? `${item.name} × ${item.qty}` : item.name, kesAlways(item.qty * item.cents)));
-      tear();
-    } else if (slip.service) { line(slip.service, kesAlways(slip.total)); tear(); }
-    rows.forEach(([label, cents]) => line(label, kesAlways(cents)));
-    y += 8;
-    line(balance ? 'Balance due' : 'Balance', balance ? kesAlways(balance) : 'Fully paid', true, balance ? '#8a5a00' : '#0f7a52');
-    if (balance && shop.pay_to) {
-      y += 12;
-      font(30, 700);
-      const paying = wrap(shop.pay_to, width - pad * 2 - 40);
-      const boxed = 66 + paying.length * 38;
-      if (draw) {
-        context.fillStyle = '#e8f6e4';
-        context.beginPath();
-        context.roundRect(pad, y, width - pad * 2, boxed, 20);
-        context.fill();
-      }
-      y += 36;
-      text('How to pay', width / 2, 22, 600, '#2f7a1d', 'center');
-      paying.forEach((part) => { y += 38; text(part, width / 2, 30, 700, ink, 'center'); });
-      y += 24;
-    }
-    if (shop.terms) { tear(); centred(shop.terms, 22, 500, muted); }
     y += 24;
-    centred('Thank you for your business', 27, 700, ink);
-    if (slip.powered) { y += 14; centred('Powered by Kwanja · kwanja.co.ke', 21, 500, '#9a9ca6'); }
-    y += 46;
-    if (draw) {
-      // A torn lower edge, coloured rather than cut out so it survives the PDF.
-      context.fillStyle = '#e4e7f0';
-      for (let x = 0; x < width; x += 30) { context.beginPath(); context.moveTo(x, y); context.lineTo(x + 15, y - 14); context.lineTo(x + 30, y); context.fill(); }
+    if (balance && shop.pay_to) {
+      y += 22;
+      text('Pay to', left, y, 21, 400, slipSlab, blue);
+      const start = left + measure('Pay to', 21) + 14;
+      wrap(shop.pay_to, right - start, 28, 700, slipTyped).forEach((part, index) => {
+        if (index) y += 36;
+        text(part, start, y, 28, 700, slipTyped, ink);
+      });
+      y += 16;
     }
-    return y;
+    if (shop.terms) {
+      y += 6;
+      for (const part of wrap(shop.terms, right - left, 19)) { y += 27; text(part, left, y, 19, 400, slipSlab, blue); }
+    }
+    y += 40;
+    text('E. & O.E.', left, y, 18, 400, slipSlab, blue);
+    if (slip.powered) text('Made with Kwanja · kwanja.co.ke', right, y, 18, 400, slipSlab, '#7b86aa', 'right');
+    return y + 30;
   };
   canvas.width = width;
   canvas.height = 10;
   const height = paint(false);
   canvas.height = height;
   context = canvas.getContext('2d');
-  context.fillStyle = '#ffffff';
+  context.fillStyle = paperColour;
   context.fillRect(0, 0, width, height);
   paint(true);
   canvas.setAttribute('aria-label', slipText());
@@ -3810,8 +3839,44 @@ byId('ledger-search').addEventListener('submit', (event) => {
   const matches = byId('ledger-list').querySelectorAll('.search-results [data-entry]');
   if (matches.length === 1) matches[0].click();
 });
-// The keyboard shrinks the visible area; the floating card must stay inside it.
-window.visualViewport?.addEventListener('resize', () => document.documentElement.style.setProperty('--visible-height', `${window.visualViewport.height}px`));
+// An iPhone keyboard covers the page without shrinking it, so a dialog has to be moved into what is still visible,
+// and the box being typed in kept in the middle of it.
+function revealField() {
+  const box = document.activeElement;
+  if (!document.documentElement.classList.contains('typing') || !dialog.contains(box) || !box.matches('input, select, textarea')) return;
+  const field = box.getBoundingClientRect();
+  const card = dialog.getBoundingClientRect();
+  dialog.scrollTop += field.top + field.height / 2 - (card.top + card.height / 2);
+}
+function fitKeyboard() {
+  const view = window.visualViewport;
+  const page = document.documentElement;
+  page.style.setProperty('--visible-height', `${view.height}px`);
+  page.style.setProperty('--visible-top', `${view.offsetTop}px`);
+  // Pinch-zooming also shrinks the visible area, and is not a keyboard.
+  page.classList.toggle('typing', view.scale < 1.05 && page.clientHeight - view.height > 150);
+}
+window.visualViewport?.addEventListener('resize', () => { fitKeyboard(); requestAnimationFrame(revealField); });
+window.visualViewport?.addEventListener('scroll', fitKeyboard);
+
+// On a phone the keyboard's action key moves to the next box, and only the last one sends the form.
+const boxes = (form) => [...form.querySelectorAll('input:not([type="hidden"], [type="radio"], [type="checkbox"], [type="file"], [type="submit"]), select, textarea')]
+  .filter((box) => !box.disabled && box.getClientRects().length);
+dialog.addEventListener('focusin', (event) => {
+  const box = event.target;
+  if (!box.matches('input, select, textarea')) return;
+  if (box.form && box.matches('input') && matchMedia('(pointer: coarse)').matches) box.enterKeyHint = boxes(box.form).at(-1) === box ? 'done' : 'next';
+  requestAnimationFrame(revealField);
+});
+dialog.addEventListener('keydown', (event) => {
+  const box = event.target;
+  if (event.key !== 'Enter' || event.isComposing || !box.form || box.enterKeyHint !== 'next') return;
+  const all = boxes(box.form);
+  const next = all[all.indexOf(box) + 1];
+  if (!next) return;
+  event.preventDefault();
+  next.focus();
+});
 // The bottom bar steps out of the way while you read down a page and returns when you scroll back.
 let lastScroll = 0;
 window.addEventListener('scroll', () => {
